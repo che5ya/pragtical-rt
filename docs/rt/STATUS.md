@@ -1,0 +1,88 @@
+# Pragtical RT 상태
+
+기준일 2026-12-05 (KST). [HANDOFF.md](HANDOFF.md)의 요구사항과 합격 기준을 적용한다.
+
+| 단계 | 상태 | 증거 |
+| --- | --- | --- |
+| M0 소스·빌드 기준 | PASS-HOST (코어) | 공식 최신 안정 릴리스와 Assistant SHA 고정. 깨끗한 안정 태그 Linux 빌드 성공, 테스트 1,455 통과·6 건너뜀. Assistant의 장시간 전체 실행과 일부 파일 도구 검증은 미완료. |
+| M1 ARM32 ABI | PASS-BUILD / PENDING-DEVICE | Win32 콘솔·GUI probe ZIP과 편집기 PE32 ARMNT 0x01C4 확인. Surface RT 1에서 실행·CRT·API·TLS를 검증해야 한다. |
+| M2 SDL3·코어 | PENDING-DEVICE | 안정 태그에 Lua 5.4 호환 수정 두 건을 적용한 편집기 교차 링크 및 기본 import 검사 완료. 창, 입력, 폰트, 저장, 검색 실행은 미검증. |
+| M3–M9 Assistant·AI·릴리스 | NOT-STARTED | 실제 기기, 공급자 권한, 인증·보안·성능 테스트를 각 게이트에서 판정한다. |
+
+## M0 저장소 및 기준 확인
+
+착수 시 로컬 `work`가 깨끗했고 `origin/master`와 공식 upstream `master`는
+모두 `91f814cc3977af864ab3b8a26be263424652fa3e`였다. 등록된 remote는 개인
+포크 `origin`이며 읽기만 검증했다. 공식 `releases/latest`와
+`git ls-remote --tags`가 확인한 최신 안정 태그는
+`v3.16.0` (`862c173c6e278de024afd2c986f120a44e52aeb8`)이다. 포크는 이 태그보다
+8커밋 앞서 있어, 태그 검증은 별도 체크아웃에서 했다.
+
+- `git ls-remote https://github.com/pragtical/assistant.git HEAD`에서
+  `90022e87bdddacf664d5c7b65cf9ced1752e6717`을 골랐다. manifest는 Assistant
+  0.2.1, 최소 Pragtical 3.15.0. Widget과 `core.storage` 사용을 확인했다.
+- `scripts/rt/verify-baseline.py`로 두 태그/커밋, wrap 원본·해결된 git 참조,
+  압축파일 SHA-256, 오버레이 해시를 대조했다.
+  [sources.lock.json](sources.lock.json)과 [COMPATIBILITY.md](COMPATIBILITY.md)에
+  의존성·라이선스·ABI·API 감사를 기록했다.
+- 선행 Lite XL RT의 `c4ec353675e84329c383f3d3f68e5d253ae73a39` 및 공개 RT 브랜치
+  접근 확인. MSVC/SDK 기반 SDL 3.2.14 실기 기록 및 ARM32 오류 복구 문제는
+  참고 근거로만 사용한다. 패치는 복사하지 않았다.
+- `meson setup --wrap-mode=forcefallback -Dportable=true --buildtype=debugoptimized build`,
+  `meson compile -C build -j 3`, `SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy
+  tini -s -- ./scripts/run-local build test scripts/lua/tests`를 안정 태그에서
+  실행했다. 71개 파일, 총 1,461. 1,455 통과, 0 실패, 6 건너뜀. 건너뛴
+  항목은 Windows 경로, SDLGPU, 선택형 오디오 테스트다.
+  로그는 `/workspace/scratch/pragtical-stable-{setup,build,tests}.log`.
+- Assistant 전체 테스트는 기본 플러그인 경로에 설치 후 수행했다. LuaJIT 컴파일러를
+  끈 재시도에서 998 통과, 6 실패, 4 건너뜀. 자원 고갈 시점에 폰트 복사 2건과
+  파일 열기 4건이 실패했고, 건너뛴 4건은 외부 `luajit`가 필요한 MCP fixture다.
+  파일별 프로세스 분리 결과는 아래에 기록한다. 실제 AI 인증·과금 요청은
+  수행하지 않았다.
+- Linux Lua 5.4에서 `scripts/rt/test-assistant.sh`로 파일별 실행했다. 완료한
+  39개 파일은 785 통과, 33 실패, 4 건너뜀. `agent.lua`, `backend_http.lua`,
+  `tools.lua`는 파일 검색·목록 테스트 전후에 30초 제한으로 종료되어 집계에서 제외했다.
+  MCP 실패 33건은 Lua 5.4에 없는 전역 `unpack` 호출에서 재현됐다.
+  고정 소스에 [Assistant 호환 패치](../../patches/rt/assistant-lua54-unpack.patch)를 적용한
+  별도 검사에서 `mcp.lua` 78건 전부 통과했다. 패치는 아직 RT 포터블 제품에 포함하지 않았다.
+  로그는 `/workspace/scratch/pragtical-assistant-verified-tests.log`와
+  `/workspace/scratch/pragtical-assistant-mcp-patched.log`.
+
+## M1 ARM32 빌드와 회귀 검증
+
+- `scripts/rt/bootstrap-toolchain.sh /workspace/scratch/rt-tools`로 공식
+  LLVM-MinGW 20261202 MSVCRT x86_64 Linux 아카이브의 SHA-256을 검증했다.
+  컴파일러는 Clang 23.1.7, ARMv7-A Thumb-2. 기존 RT 사례의 clang-cl/MSVC와는
+  CRT와 ABI가 다르므로 별도의 실기 gate를 둔다.
+- `scripts/rt/build-smoke.sh`, `unzip -t`, `sha256sum -c SHA256SUMS.txt` 통과.
+  `build-rt-smoke/pragtical-rt-win32-smoke.zip`에 콘솔·GUI, PE/import/unwind 보고서,
+  디스어셈블리, 실행 방법과 라이선스를 넣었다. 두 프로그램이 NT 6.3의 ARMNT
+  PE32이고 DLL이 kernel32, msvcrt, ws2_32 및 GUI의 user32인지 검사했다.
+- 편집기 교차 빌드는 [BUILD.md](BUILD.md)의 설정을 사용했다. Meson cross file에
+  CMake를 명시하고 Opus의 GNU ARM32 Windows CPU 감지를 `-Dopus:rtcd=disabled`로
+  끈 뒤, Lua 5.4에 없는 `luaL_optint` / `luaL_checkint`를 정수 호환 API로 바꿨다.
+  `bit` fallback의 64비트 정수 동작으로 깨졌던 WebSocket handshake는 기존
+  BitOp 모듈을 PUC Lua에도 등록해 복구했다.
+- 동일한 두 호환 수정을 적용한 Linux PUC Lua 5.4 빌드에서 기존
+  `bit.lua`, `net.lua`, `http.lua`, `websocket.lua` 전체 15건 통과.
+  `thread.lua`의 코어 스레드 테스트 15건도 통과했다. 로그는
+  `/workspace/scratch/pragtical-host-lua54-fixed-*.log`와
+  `/workspace/scratch/pragtical-host-lua54-extra-thread.log`.
+- 수정 후 포크의 기본 LuaJIT Linux 전체 테스트 재실행은 71개 파일,
+  1,461 통과, 0 실패, 6 건너뜀. 로그는
+  `/workspace/scratch/pragtical-fork-full-tests.log`.
+- 최종 교차 빌드에서 `pragtical.exe`와 `pragtical.com`을 링크했다. 두 파일이
+  PE32 ARMNT, NT 6.3 및 각 GUI/CUI subsystem인지 확인했다. 둘 모두
+  `msvcrt.dll`, `DWrite.dll`, `dwmapi.dll`, `bcrypt.dll` 등을 import한다.
+  전체 정적 import는 `/workspace/scratch/pragtical-arm32-pragtical.{exe,com}.pe.txt`,
+  빌드 로그는 `/workspace/scratch/pragtical-rt-cross-build-final.log`.
+- `.github/workflows/rt-smoke.yml`에 toolchain 검증·ARMNT 빌드·PE 검사·ZIP
+  artifact를 추가했다. 같은 명령을 Cloud에서 성공했다. GitHub Actions에서의
+  워크플로 실행 기록은 아직 없다.
+
+다음 게이트는 Surface RT 1의 Windows RT 8.1에서
+[Win32 smoke 절차](../../tests/rt/smoke/README.md)를 수행하고 결과를 기록하는 것이다.
+특히 오류 복구, CRT와 지연 로딩 API가 실제 기기에서 동작하는지 확인해야 한다.
+TLS에서 신뢰 번들 누락 시 연결을 계속하는 기존 경로는 M4 보안 차단 요건이다.
+검증에 실패하면 중단하도록 수정하고 신뢰할 수 있는 CA 경로를 확정한 뒤에만
+실제 서비스와 계정으로 테스트한다.

@@ -1,0 +1,110 @@
+# Pragtical RT 재현 빌드
+
+## Linux 기준 빌드
+
+고정 리비전 및 의존성은 [sources.lock.json](sources.lock.json)을 기준으로 한다.
+포크 체크아웃에서 태그를 체크아웃하거나 리셋할 필요 없이 별도 검증 디렉터리를 사용한다.
+Debian 13 x86_64에서 GCC/G++ 14.2, Python 3.12, Meson 1.12.0, Ninja 1.13.0,
+CMake 4.2.0을 사용했다. Linux SDL 개발 패키지는
+`libx11-dev libxext-dev libxcursor-dev libxi-dev libxrandr-dev libxss-dev
+libasound2-dev libwayland-dev libxkbcommon-dev libegl-dev libgl-dev
+wayland-protocols libdecor-0-dev`가 필요하다. 테스트에 `fontconfig`, Python 3,
+OpenSSL CLI와 `tini`를 사용한다. 현재 Cloud에서는 이 도구가
+`source /workspace/pragtical-env.sh`로 활성화되며, 환경 설치 설정은 검증된
+apt 아카이브를 사용자 작업공간에 푼다.
+
+아래 명령을 새 작업 디렉터리에서 Bash로 실행한다. `PROJECT`는 이 저장소의
+절대 경로다. 디렉터리와 포터블 설치 프로필은 검증용으로만 사용한다.
+
+```sh
+set -eo pipefail
+PROJECT=/workspace/pragtical-rt
+git clone --depth 1 --branch v3.16.0 https://github.com/pragtical/pragtical.git pragtical-stable
+git init pragtical-assistant
+git -C pragtical-assistant fetch --depth=1 https://github.com/pragtical/assistant.git \
+  90022e87bdddacf664d5c7b65cf9ced1752e6717
+git -C pragtical-assistant checkout --detach FETCH_HEAD
+baseline=$PWD
+cd pragtical-stable
+meson setup --wrap-mode=forcefallback -Dportable=true --buildtype=debugoptimized build
+python3 "$PROJECT/scripts/rt/verify-baseline.py" "$PWD" "$baseline/pragtical-assistant"
+meson compile -C build -j 3
+SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy tini -s -- \
+  ./scripts/run-local build test scripts/lua/tests
+stage="$baseline/pragtical-stable-stage"
+meson install -C build --no-rebuild --destdir "$stage"
+cd "$baseline/pragtical-assistant"
+mkdir -p "$stage/user/plugins/assistant"
+git archive HEAD | tar -x -C "$stage/user/plugins/assistant"
+"$PROJECT/scripts/rt/test-assistant.sh" "$stage/pragtical" "$PWD" "$baseline/assistant-logs"
+```
+
+공식 wrap URL에 접근할 수 없는 Cloud 환경에서는 환경 설치 과정이 채운
+`/workspace/pragtical-rt/subprojects/packagecache/`에서 아카이브를 별도 복사한
+뒤 실행한다. Meson과 `verify-baseline.py`가 원래 wrap의 SHA-256을 검사한다.
+이 Python 검사는 두 upstream 체크아웃의 추적 파일 변경 여부도 확인한다.
+LuaJIT의 `v2.1`과 linenoise의 `master`가 이동하면 검사가 실패한다. 이 경우
+lock의 SHA를 기준으로 로컬 의존성을 다시 구성하고 upstream 패치가 그대로
+적용되었는지 확인한다. 새 커밋을 조용히 받아들이지 않는다. `tini -s`는
+PID 1이 종료된 고아 프로세스를 회수하지 않는 Cloud에서 종료 테스트를 유효하게
+만든다. Assistant 실행기는 각 테스트 파일을 별도 프로세스에서 실행한다.
+전체 디렉터리를 한 프로세스에서 실행할 때 이 환경에서 파일 디스크립터가
+고갈됐다. 실제 AI 서버에 요청하는 `live_tests`는 별도 범위다.
+
+## ARM32 Win32 smoke 빌드
+
+Linux x86_64에서 Python 3, curl, tar/xz, sha256sum, zip/unzip을 설치한다.
+`bootstrap-toolchain.sh`는 공식 LLVM-MinGW의 Linux x86_64용 MSVCRT 아카이브를
+받아 release digest와 대조한다. Windows SDK나 Microsoft CRT DLL을 복사하지 않는다.
+다음 명령을 이 포크 체크아웃 루트에서 실행한다.
+
+```sh
+toolchain=$(scripts/rt/bootstrap-toolchain.sh)
+scripts/rt/build-smoke.sh "$toolchain"
+unzip -t build-rt-smoke/pragtical-rt-win32-smoke.zip
+```
+
+ZIP에는 ARMv7-A Thumb-2 콘솔·GUI 프로브, PE 헤더·정적 import·unwind 리포트,
+콘솔 디스어셈블리, 체크섬, 실기 절차와 라이선스가 들어 있다. CI도 같은
+스크립트를 실행한다. [실기 테스트 절차](../../tests/rt/smoke/README.md)에 따라
+Surface RT 1에서 실행하고 결과를 [STATUS.md](STATUS.md)에 기록한다.
+
+## 편집기 ARM32 교차 빌드
+
+`toolchains/windows-rt-armv7.ini`는 ARMv7/Thumb-2를 사용하고 Windows 6.3을
+명시한다. Linux 용 `CFLAGS`, `CXXFLAGS`, `LDFLAGS`, pkg-config 검색 경로를
+RT 구성에 전달하지 않는다. 아래 명령을 **별도의 안정 태그 체크아웃**에서
+실행한다. 포크의 Lua 5.4 네트워크와 BitOp 호환 수정만 적용해 기준 소스와의 차이를
+분리한다. Opus의 `rtcd=disabled`는 ARM Windows GNU 툴체인에서 사용할 수 없는
+CPU 런타임 감지를 끈다. Opus 디코더는 포함된다.
+
+```sh
+git -C "$PROJECT" show --format= 7651d499c1252f216d8bd409fdadbeec4a407157 | git apply
+export PATH="$toolchain/bin:$PATH"
+meson setup build-rt --cross-file "$PROJECT/toolchains/windows-rt-armv7.ini" \
+  --wrap-mode=forcefallback --buildtype=debugoptimized \
+  -Dportable=true -Djit=false -Drenderer_backend=surface -Dnet=true -Dppm=false \
+  -Dopus:rtcd=disabled
+meson compile -C build-rt -j 3
+for binary in build-rt/src/pragtical.exe build-rt/src/pragtical.com; do
+  llvm-readobj --file-headers --coff-imports "$binary" > "$binary.pe.txt"
+done
+```
+
+Windows SDK의 실제 RT 8.1 export와 실기 동작을 확인하기 전에는 PE 검사 결과와
+실행 가능성을 별도로 판정한다. 아래 문서에서 확인한 항목을 추적한다.
+[COMPATIBILITY.md](COMPATIBILITY.md)
+
+## Assistant Lua 5.4 호환 검증
+
+고정한 Assistant의 검증용 체크아웃에서 다음 패치를 적용한 뒤, 수정된
+작업 파일을 별도 설치 프로필의 `user/plugins/assistant`에도 반영한다.
+`git archive HEAD`는 작업 트리의 패치를 포함하지 않는다.
+
+```sh
+git apply --check "$PROJECT/patches/rt/assistant-lua54-unpack.patch"
+git apply "$PROJECT/patches/rt/assistant-lua54-unpack.patch"
+cp agent.lua "$stage/user/plugins/assistant/agent.lua"
+cp mcp/init.lua "$stage/user/plugins/assistant/mcp/init.lua"
+SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy tini -s -- "$stage/pragtical" test tests/mcp.lua
+```

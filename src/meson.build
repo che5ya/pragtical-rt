@@ -139,7 +139,7 @@ endforeach
 
 summary('dirmonitor backends', dirmonitor_backends)
 
-# luajit compatibility files
+# Compatibility modules for Lua versions before 5.3.
 if lua_compat_needed
     pragtical_sources += [
         'compat/liolib.c',
@@ -147,10 +147,11 @@ if lua_compat_needed
         'compat/ltablib.c',
         'compat/lutf8lib.c'
     ]
+endif
 
-    if not lua_jit_found
-        pragtical_sources += 'compat/ljbitlib.c'
-    endif
+# Pragtical's bit API uses 32-bit BitOp semantics even on 64-bit Lua integers.
+if not lua_jit_found
+    pragtical_sources += 'compat/ljbitlib.c'
 endif
 
 message('lua-compat-5.3 needed: @0@'.format(lua_compat_needed))

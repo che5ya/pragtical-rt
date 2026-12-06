@@ -129,6 +129,27 @@ meson compile -C build-rt -j 3
 테스트 프로젝트 디렉터리를 작업 디렉터리로 하여 두 프로세스에서 세션 저장과 복원을
 확인한다.
 
+## M4 OpenAI 연결 검사 ZIP
+
+검증 전용 안정 태그 체크아웃에 Lua 5.4 호환 커밋과 TLS 커밋 `f9f6bdf6`을
+적용해 `-Dnet=true -Djit=false -Dppm=false`로 교차 빌드한다. 다운로드한 Debian
+`ca-certificates` 아카이브는 서명된 인덱스와 [sources.lock.json](sources.lock.json)의
+SHA-256에 맞아야 한다. 번들은 Mozilla 루트만 포함한다. 명시적인 CA가 필요한 경우
+`PRAGTICAL_CA_BUNDLE`, `user/cacert.pem`, `data/cacert.pem`, Unix 시스템 경로
+순서로 찾는다. 명시적으로 지정한 파일이 잘못되면 TLS 연결을 중단한다.
+
+```sh
+git -C "$PROJECT" show --format= f9f6bdf656634f86fff72393bd7150b690eb4cf1 | git apply
+meson configure build-rt -Dnet=true
+meson compile -C build-rt -j 3
+"$PROJECT/scripts/rt/package-editor-smoke.sh" "$toolchain" build-rt \
+  "$PROJECT/build-rt-smoke/pragtical-rt-m4-openai-probe.zip" \
+  "$baseline/pragtical-assistant" "$ca_deb"
+```
+
+실기에서 [OpenAI HTTPS 검사 절차](../../tests/rt/openai-probe/README-OPENAI.txt)를
+따른다. 먼저 키 없는 401 응답을 확인하고, 통과 후에만 짧은 API 대화를 시험한다.
+
 ## Assistant Lua 5.4 호환 검증
 
 고정한 Assistant의 검증용 체크아웃에서 다음 패치를 적용한 뒤, 수정된

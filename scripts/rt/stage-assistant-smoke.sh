@@ -2,19 +2,21 @@
 # SPDX-License-Identifier: MIT
 set -euo pipefail
 
-if [[ $# != 2 ]]; then
-  echo "Usage: stage-assistant-smoke.sh ASSISTANT_CHECKOUT PORTABLE_STAGE" >&2
+if [[ $# != 2 && ( $# != 3 || $3 != --openai-probe ) ]]; then
+  echo "Usage: stage-assistant-smoke.sh ASSISTANT_CHECKOUT PORTABLE_STAGE [--openai-probe]" >&2
   exit 2
 fi
 repo=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 assistant=$(realpath "$1")
 stage=$(realpath "$2")
 plugin="$stage/user/plugins/assistant"
-fixture="$stage/user/plugins/rt_assistant_smoke.lua"
 test -f "$stage/data/core/start.lua"
-test ! -e "$stage/data/core/http.lua"
 test ! -e "$plugin"
-test ! -e "$fixture"
+if [[ $# == 3 ]]; then
+  test -f "$stage/data/core/http.lua"
+else
+  test ! -e "$stage/data/core/http.lua"
+fi
 
 read -r pin patch digest < <(python3 - "$repo/docs/rt/sources.lock.json" <<'PY'
 import json
@@ -31,8 +33,16 @@ mkdir -p "$plugin" "$stage/evidence"
 git -C "$assistant" archive "$pin" |
   tar -x -C "$plugin" --exclude=tests --exclude=live_tests
 git -C "$plugin" apply "$repo/$patch"
-cp "$repo/tests/rt/assistant-smoke/rt_assistant_smoke.lua" "$fixture"
-cp "$repo/tests/rt/assistant-smoke/README-ASSISTANT.txt" "$stage/"
-cp "$repo/tests/rt/assistant-smoke/session.lua" "$stage/evidence/assistant-session.lua"
-printf 'Assistant: %s\nCompatibility patch SHA-256: %s\nProvider: offline fixture\n' \
+printf 'Assistant: %s\nCompatibility patch SHA-256: %s\n' \
   "$pin" "$digest" > "$stage/evidence/ASSISTANT-INFO.txt"
+if [[ $# == 3 ]]; then
+  cp "$repo/tests/rt/openai-probe/rt_openai_probe.lua" "$stage/user/plugins/"
+  cp "$repo/tests/rt/openai-probe/README-OPENAI.txt" "$stage/"
+  cp "$repo/tests/rt/openai-probe/openai-tls.lua" "$stage/evidence/"
+  printf 'Provider: OpenAI Responses API, in-memory session key, chat only\n' >> "$stage/evidence/ASSISTANT-INFO.txt"
+else
+  cp "$repo/tests/rt/assistant-smoke/rt_assistant_smoke.lua" "$stage/user/plugins/"
+  cp "$repo/tests/rt/assistant-smoke/README-ASSISTANT.txt" "$stage/"
+  cp "$repo/tests/rt/assistant-smoke/session.lua" "$stage/evidence/assistant-session.lua"
+  printf 'Provider: offline fixture\n' >> "$stage/evidence/ASSISTANT-INFO.txt"
+fi

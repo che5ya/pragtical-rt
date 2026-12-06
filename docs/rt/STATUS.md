@@ -7,8 +7,9 @@
 | M0 소스·빌드 기준 | PASS-HOST (코어) | 공식 최신 안정 릴리스와 Assistant SHA 고정. 깨끗한 안정 태그 Linux 빌드 성공, 테스트 1,455 통과·6 건너뜀. Assistant의 장시간 전체 실행과 일부 파일 도구 검증은 미완료. |
 | M1 ARM32 ABI | PASS-DEVICE (Win32 smoke) | Surface RT 1 / Windows RT 8.1에서 콘솔 5개 검사와 GUI 한글 표시 확인. 콘솔·GUI 종료 코드 0. 편집기 전체 API와 TLS는 후속 검증. |
 | M2 SDL3·코어 | PASS-DEVICE | Surface RT 1에서 SDL surface 편집기, 프로젝트 트리, 두 탭, 한글 표시·입력, UTF-8 한글 파일명 저장과 다시 열기, 프로젝트 검색 확인. |
-| M3 Assistant UI·프로젝트 세션 | PASS-HOST / PENDING-DEVICE | Linux에서 패널·응답·프로젝트 저장 및 별도 프로세스의 세션 복원 통과. ARM32 검사 ZIP 준비, 실기 결과 대기. |
-| M4–M9 네트워크·AI·릴리스 | NOT-STARTED | 실제 기기, 공급자 권한, 인증·보안·성능 테스트를 각 게이트에서 판정한다. |
+| M3 Assistant UI·프로젝트 세션 | PASS-DEVICE (사용자 보고) | 사용자가 RT에서 오프라인 Assistant 검사 절차가 정상이라고 확인했다. Linux의 별도 프로세스 복원도 통과. |
+| M4 네트워크·OpenAI | PASS-BUILD / PENDING-DEVICE | 검증 필수 TLS, 신뢰 CA 및 OpenAI 대화 시험용 ARM32 ZIP 준비. 실제 HTTPS·대화와 파일 도구는 검증 대기. |
+| M5–M9 계정 인증·추가 공급자·릴리스 | NOT-STARTED | 실제 기기, 공급자 권한, 인증·보안·성능 테스트를 각 게이트에서 판정한다. |
 
 ## M0 저장소 및 기준 확인
 
@@ -131,8 +132,23 @@ Cloud의 `33100` 서버에서 다운로드한 ZIP의 무결성과 내부 체크�
 - `pragtical-rt-m3-assistant-smoke.zip`을 만들고 PE32 ARMNT, ZIP과 내부 파일
   체크섬을 Cloud의 `33100` 다운로드 서버에서 받은 사본으로 검증했다. SHA-256은
   `42826cb124a5324f61a039fc69286e4054c916613e8873dc7d31ba34bc188ccd`.
-  다음 게이트는 [Assistant 실기 절차](../../tests/rt/assistant-smoke/README-ASSISTANT.txt)다.
+  사용자가 [Assistant 실기 절차](../../tests/rt/assistant-smoke/README-ASSISTANT.txt)가
+  정상 동작했다고 확인했다. 이 결과는 오프라인 공급자 패널·저장·복원 검사다.
 
-TLS에서 신뢰 번들 누락 시 연결을 계속하는 기존 경로는 M4 보안 차단 요건이다.
-검증에 실패하면 중단하도록 수정하고 신뢰할 수 있는 CA 경로를 확정한 뒤에만
-실제 서비스와 계정으로 테스트한다.
+## M4 OpenAI HTTPS 및 첫 대화 시험
+
+- 코어 수정 `f9f6bdf6`은 신뢰 번들이 누락·파싱 실패하면 소켓을 만들기 전에
+  종료한다. 최소 TLS 1.2, 필수 서버 인증 및 호스트 이름 검증을 적용했다. 자동 CA
+  다운로드를 제거하고 HTTPS 강등 및 인증 헤더가 있는 교차 출처 리디렉션을 차단했다.
+- 패키지는 서명된 Debian 인덱스의 SHA-256으로 확인한 `ca-certificates` 패키지에서
+  Mozilla 공개 루트만 사용한다. 배포의 신뢰 출처는 [sources.lock.json](sources.lock.json)에
+  기록한다. Linux에서 패키지 CA 로딩을 확인했다. TLS 루프백 검사 6건,
+  net 5건, HTTP 4건, WebSocket 4건 및 합성 키 검사 1건을 모두 통과했다.
+  로그는 `/workspace/scratch/pragtical-rt-m4-*.log`.
+- `pragtical-rt-m4-openai-probe.zip`을 교차 빌드했다. PE32 ARMNT와 Cloud 다운로드
+  사본의 ZIP·파일별 체크섬을 확인했다. SHA-256은
+  `dcda4f1295103e94486b9e822510f0e9d178ad4e32378266a0d184a77ffaee8b`.
+- 다음 게이트는 [키 없는 실기 HTTPS 검사와 첫 대화](../../tests/rt/openai-probe/README-OPENAI.txt)다.
+  API 키는 마스킹 입력을 통해 프로세스 메모리에만 두며, 이 프로필의 OpenAI 공급자는
+  공식 HTTPS 주소에만 전송한다. 사용자 키로 유료 요청한 결과는 아직 없다.
+  실제 프로젝트 도구 호출과 타 공급자 인증은 별도 검증이 필요하다.

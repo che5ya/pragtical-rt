@@ -2,8 +2,8 @@
 # SPDX-License-Identifier: MIT
 set -euo pipefail
 
-if [[ $# != 3 && $# != 4 ]]; then
-  echo "Usage: package-editor-smoke.sh TOOLCHAIN_DIRECTORY BUILD_DIRECTORY OUTPUT_ZIP [ASSISTANT_CHECKOUT]" >&2
+if (( $# < 3 || $# > 5 )); then
+  echo "Usage: package-editor-smoke.sh TOOLCHAIN_DIRECTORY BUILD_DIRECTORY OUTPUT_ZIP [ASSISTANT_CHECKOUT [CA_CERTIFICATES_DEB]]" >&2
   exit 2
 fi
 
@@ -11,7 +11,9 @@ repo=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 bin=$(realpath "$1")/bin
 build=$(realpath "$2")
 output=$(realpath -m "$3")
-source_dir=$(python3 - "$build" <<'PY'
+network=false
+if [[ $# == 5 ]]; then network=true; fi
+source_dir=$(python3 - "$build" "$network" <<'PY'
 import json
 import pathlib
 import subprocess
@@ -21,7 +23,7 @@ build = sys.argv[1]
 options = {o["name"]: o["value"] for o in json.loads(
     subprocess.check_output(["meson", "introspect", "--buildoptions", build])
 )}
-required = {"net": False, "jit": False, "ppm": False, "portable": True,
+required = {"net": sys.argv[2] == "true", "jit": False, "ppm": False, "portable": True,
             "renderer_backend": "surface"}
 for name, value in required.items():
     if options.get(name) != value:
@@ -39,14 +41,24 @@ stage="$work/stage"
 meson install -C "$build" --no-rebuild --destdir "$stage"
 test -f "$stage/data/core/start.lua"
 test -d "$stage/user"
-test ! -e "$stage/data/core/http.lua"
-test ! -e "$stage/data/core/websocket.lua"
+if [[ $network == false ]]; then
+  test ! -e "$stage/data/core/http.lua"
+  test ! -e "$stage/data/core/websocket.lua"
+fi
 
 mkdir -p "$stage/smoke-project" "$stage/evidence" "$stage/LICENSES"
-cp "$repo/tests/rt/editor-smoke/README-RT.txt" "$stage/"
+if [[ $network == false ]]; then
+  cp "$repo/tests/rt/editor-smoke/README-RT.txt" "$stage/"
+fi
 cp "$repo/tests/rt/editor-smoke/"{sample,second}.txt "$stage/smoke-project/"
 if [[ $# == 4 ]]; then
   "$repo/scripts/rt/stage-assistant-smoke.sh" "$4" "$stage"
+elif [[ $# == 5 ]]; then
+  "$repo/scripts/rt/stage-openai-probe.sh" "$4" "$stage" "$5"
+  for lib in SDL3_net-3.2.0 mbedtls-4.2.0; do
+    if [[ $lib == SDL3_net-3.2.0 ]]; then notice=LICENSE.txt; else notice=LICENSE; fi
+    cp "$source_dir/subprojects/$lib/$notice" "$stage/LICENSES/$lib.txt"
+  done
 fi
 
 for file in pragtical.exe pragtical.com; do
@@ -99,7 +111,7 @@ sed -n '1,/^#define LUA_BITOP_VERSION/{/^#define LUA_BITOP_VERSION/d;p;}' \
   git -C "$source_dir" rev-parse HEAD
   printf 'Tracked changes SHA-256: '
   git -C "$source_dir" diff HEAD -- | sha256sum | cut -d ' ' -f 1
-  printf 'Configuration: Windows ARM32, surface, Lua 5.4, offline (net=false, ppm=false)\n'
+  printf 'Configuration: Windows ARM32, surface, Lua 5.4 (net=%s, ppm=false)\n' "$network"
   "$bin/armv7-w64-mingw32-clang" --version | sed -n '1,2p'
 } > "$stage/evidence/BUILD-INFO.txt"
 

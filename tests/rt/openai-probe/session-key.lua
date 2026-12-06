@@ -4,6 +4,7 @@ local command = require "core.command"
 local test = require "core.test"
 local Conversation = require "plugins.assistant.conversation"
 local http = require "core.http"
+local json = require "core.json"
 local ModelDialog = require "plugins.assistant.ui.modeldialog"
 
 local function set_test_key()
@@ -118,4 +119,43 @@ test.test("OpenAI lists account models and applies only the chosen reasoning ove
   local payload = agent:build_payload(conversation)
   test.equal(payload.model, "gpt-future-test")
   test.equal(payload.reasoning.effort, "xhigh")
+end)
+
+test.test("Luna receives a streaming request without unsupported sampling options", function()
+  set_test_key()
+  local agent = assistant.get_agent("openai")()
+  agent:configure({})
+  agent.model = "gpt-5.6-luna"
+  local conversation = Conversation(agent)
+  conversation:add("user", "Say hello in Korean", { autosave = false })
+  local backend = assistant.get_backend("http")()
+  local request, reply, problem
+  local original = http.request
+  http.request = function(method, url, options)
+    request = { method = method, url = url, body = json.decode(options.body) }
+    options.on_header({ status = 200 })
+    options.on_chunk('data: {"type":"response.output_text.delta","delta":"안녕"}\r\n\r\n')
+    options.on_chunk('data: {"type":"response.output_text.delta","delta":"하세요!"}\r\n\r\n')
+    options.on_chunk('data: {"type":"response.completed","response":{"status":"completed"}}\r\n\r\n')
+    options.on_done(true, nil, nil, { status = 200 })
+  end
+  local ok, err = pcall(function()
+    backend:send(agent, conversation, function(success, failure, text, meta)
+      if not success then problem = failure end
+      if success and meta and meta.done then reply = text end
+    end)
+  end)
+  http.request = original
+  assert(ok, err)
+  test.is_nil(problem)
+  test.not_nil(request)
+  test.equal(request.method, "POST")
+  test.equal(request.url, "https://api.openai.com/v1/responses")
+  test.equal(request.body.model, "gpt-5.6-luna")
+  test.equal(request.body.input[#request.body.input].content, "Say hello in Korean")
+  test.ok(request.body.stream)
+  test.is_nil(request.body.temperature)
+  test.is_nil(request.body.top_p)
+  test.is_nil(request.body.reasoning)
+  test.equal(reply, "안녕하세요!")
 end)

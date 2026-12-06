@@ -26,7 +26,8 @@ does not provide this API key.
 2. Press Ctrl+Alt+A and then Ctrl+M. Choose a model from the current API
    account's model list. The list omits recognizable non-chat models. Leave
    Reasoning on API default unless you know the chosen model accepts the
-   selected effort. The model and setting are saved for that conversation.
+   selected effort. Sampling uses the model's API defaults. The model and
+   reasoning setting are saved for that conversation.
 3. In the OpenAI panel enter a small non-sensitive prompt,
    for example: Reply with a one-line greeting in Korean. Press Ctrl+Enter.
 4. Check whether a reply appears. Report only the result or error message.

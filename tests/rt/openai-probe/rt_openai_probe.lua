@@ -60,6 +60,15 @@ assistant.register_agent("openai", function()
       return self.reasoning_effort
     end
   end
+  -- Sampling controls are not supported across the selectable Responses models.
+  for _, name in ipairs({ "build_payload", "build_compact_payload", "build_title_payload" }) do
+    local build = agent[name]
+    agent[name] = function(self, ...)
+      local payload = build(self, ...)
+      payload.temperature, payload.top_p = nil, nil
+      return payload
+    end
+  end
   function agent:reasoning_options(model)
     local options = { { label = "API default", value = "" } }
     if accepts_reasoning_override(model) then

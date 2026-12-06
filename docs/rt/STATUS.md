@@ -8,7 +8,7 @@
 | M1 ARM32 ABI | PASS-DEVICE (Win32 smoke) | Surface RT 1 / Windows RT 8.1에서 콘솔 5개 검사와 GUI 한글 표시 확인. 콘솔·GUI 종료 코드 0. 편집기 전체 API와 TLS는 후속 검증. |
 | M2 SDL3·코어 | PASS-DEVICE | Surface RT 1에서 SDL surface 편집기, 프로젝트 트리, 두 탭, 한글 표시·입력, UTF-8 한글 파일명 저장과 다시 열기, 프로젝트 검색 확인. |
 | M3 Assistant UI·프로젝트 세션 | PASS-DEVICE (사용자 보고) | 사용자가 RT에서 오프라인 Assistant 검사 절차가 정상이라고 확인했다. Linux의 별도 프로세스 복원도 통과. |
-| M4 네트워크·OpenAI | PASS-DEVICE (HTTPS) / 대화 재검증 대기 | RT에서 OpenAI 인증서·호스트 이름 검증과 키 없는 401 확인. `gpt-4.1` 요청의 `reasoning.effort` 오류는 플러그인에서 수정했다. |
+| M4 네트워크·OpenAI | PASS-DEVICE (HTTPS·모델 선택) / 실제 응답 대기 | RT에서 인증서·호스트 이름 검증을 거친 401과 계정 모델 선택 확인. `gpt-4.1`의 `reasoning.effort`, `gpt-5.6-luna`의 `temperature`에 대한 HTTP 400을 시험 프로필에서 수정했다. |
 | M5–M9 계정 인증·추가 공급자·릴리스 | NOT-STARTED | 실제 기기, 공급자 권한, 인증·보안·성능 테스트를 각 게이트에서 판정한다. |
 
 ## M0 저장소 및 기준 확인
@@ -184,5 +184,22 @@ Cloud의 `33100` 서버에서 다운로드한 ZIP의 무결성과 내부 체크�
   `d4efba2bb411a89ed8adb7e7bcb04820726707833f09babad1db0ba780aa4cfb`.
   새 설치용 `pragtical-rt-m4-openai-probe-r3.zip` SHA-256은
   `b8ce29749f526dfaef4539816a7cb50bf52514ffe076ba74189f5a49d4082fcb`이다.
-  두 ZIP의 HTTP 다운로드 사본과 내부 체크섬을 검증했다. RT에서 실제 모델 목록과
-  선택한 모델의 대화 응답은 재검증 대기 중이다.
+  두 ZIP의 HTTP 다운로드 사본과 내부 체크섬을 검증했다.
+
+### 2026-12-06 Luna 대화 요청 호환 수정
+
+- Surface RT에서 계정 모델 목록을 열고 `gpt-5.6-luna`를 선택해 전송했다.
+  OpenAI Responses API는 해당 모델이 `temperature`를 지원하지 않아 HTTP 400을
+  반환했다.
+- RT OpenAI 시험 프로필의 대화·압축·제목 요청에서 `temperature`, `top_p`를
+  생략해 모델의 API 기본값을 사용한다. Linux에서 모의 HTTP 응답으로 검사했다.
+  직렬화된 `/v1/responses` 요청의 모델·입력·스트리밍 플래그와 한글 응답 조립을
+  검증했다. 키·모델 선택·GPT-4.1 회귀를 포함해 4건 모두 통과했다. 로그는
+  `/workspace/scratch/pragtical-rt-m4-sampling.log`.
+- 기존 설치용 `pragtical-rt-m4-openai-sampling-hotfix.zip`의 SHA-256은
+  `bd4d67dd1b2f84d2cf338216e160e61b7dfd4b6cf07ef079d438a7890c1b6fc9`이다.
+  새 설치용 `pragtical-rt-m4-openai-probe-r4.zip`의 SHA-256은
+  `1239c6be119e51530d5d4f59b8dffe47ad5e5b3b0c248e430cc8ae43ec0f0b50`이다.
+  Cloud 내부에서 포트 `33100`으로 두 ZIP을 내려받아 내부 체크섬과 플러그인
+  사본을 대조했다. 전체 ZIP의 실행 파일은 PE32 ARMv7이다.
+- Surface RT에서 갱신한 플러그인으로 Luna의 실제 대화 응답을 확인한다.

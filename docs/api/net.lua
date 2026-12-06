@@ -144,6 +144,9 @@ function net.server:accept() end
 ---@return integer port
 function net.server:get_port() end
 
+---Close the listening socket. Accepted client sockets remain independent.
+function net.server:close() end
+
 ---
 ---Get the listening port of the server.
 ---

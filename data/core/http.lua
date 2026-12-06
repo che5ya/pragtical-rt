@@ -514,6 +514,7 @@ end
 ---@field on_chunk? http.on_chunk
 ---@field on_done http.on_done
 ---@field decode_json? boolean (default: true)
+---@field follow_redirects? boolean (default: true)
 ---@field timeout? number
 ---@field is_cancelled? fun():boolean
 ---@field private redirect_count? integer
@@ -653,7 +654,7 @@ function http.request(method, url, options)
     end
 
     local location = get_header_value(response_headers, "location")
-    if status_code >= 300 and status_code < 400 and location then
+    if options.follow_redirects ~= false and status_code >= 300 and status_code < 400 and location then
       conn:close()
 
       local redirect_url = resolve_redirect_url(parsed, location)

@@ -32,6 +32,14 @@ cp "$validation/README-M4.txt" "$stage/"
 sed 's/$/\r/' "$validation/Run-M4-Validation.cmd" > "$stage/Run-M4-Validation.cmd"
 printf 'Fixture A\nstate: pending\n' > "$stage/smoke-project/m4-a.txt"
 printf 'Fixture B\nstate: pending\n' > "$stage/smoke-project/m4-b.txt"
+if [[ ${PRAGTICAL_RT_STAGE_M5:-0} == 1 ]]; then
+  m5="$repo/tests/rt/m5-smoke"
+  mkdir -p "$stage/evidence/m5"
+  cp "$m5/rt_chatgpt_plan.lua" "$stage/user/plugins/"
+  cp "$m5/auth_crypto.lua" "$m5/chatgpt_oauth.lua" "$m5/dpapi.lua" "$stage/evidence/m5/"
+  cp "$m5/README-M5.txt" "$stage/"
+  sed 's/$/\r/' "$m5/Run-M5-Validation.cmd" > "$stage/Run-M5-Validation.cmd"
+fi
 mkdir -p "$stage/LICENSES"
 # The Debian package's Mozilla directory excludes host and enterprise CAs.
 export LC_ALL=C

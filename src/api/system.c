@@ -1201,6 +1201,19 @@ static int f_exec(lua_State *L) {
   return 0;
 }
 
+static int f_open_url(lua_State *L) {
+  size_t length;
+  const char *url = luaL_checklstring(L, 1, &length);
+  luaL_argcheck(L, strlen(url) == length, 1, "URL contains a NUL byte");
+  if (SDL_OpenURL(url)) {
+    lua_pushboolean(L, true);
+    return 1;
+  }
+  lua_pushnil(L);
+  lua_pushstring(L, SDL_GetError());
+  return 2;
+}
+
 static int f_fuzzy_match(lua_State *L) {
   size_t strLen, ptnLen;
   const char *str = luaL_checklstring(L, 1, &strLen);
@@ -1909,6 +1922,7 @@ static const luaL_Reg lib[] = {
   { "get_time",              f_get_time              },
   { "sleep",                 f_sleep                 },
   { "exec",                  f_exec                  },
+  { "open_url",              f_open_url              },
   { "fuzzy_match",           f_fuzzy_match           },
   { "set_window_opacity",    f_set_window_opacity    },
   { "load_native_plugin",    f_load_native_plugin    },

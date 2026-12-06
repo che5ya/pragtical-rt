@@ -9,7 +9,7 @@
 | M2 SDL3·코어 | PASS-DEVICE | Surface RT 1에서 SDL surface 편집기, 프로젝트 트리, 두 탭, 한글 표시·입력, UTF-8 한글 파일명 저장과 다시 열기, 프로젝트 검색 확인. |
 | M3 Assistant UI·프로젝트 세션 | PASS-DEVICE (사용자 보고) | 사용자가 RT에서 오프라인 Assistant 검사 절차가 정상이라고 확인했다. Linux의 별도 프로세스 복원도 통과. |
 | M4 네트워크·OpenAI | PASS-DEVICE (통합 검증) | Surface RT에서 자동 검사 14건 통과, 실제 Responses 요청에서 승인한 두 fixture 수정과 응답 완료 확인. 스트리밍 중 입력 반응은 사용자 확인. |
-| M5 공식 ChatGPT 로그인 | PASS-BUILD (인증 기반) / 등록 조건 확인 대기 | ARM32 난수·PKCE 검사와 편집기의 Windows DPAPI 모듈 빌드 완료. Cloud 네트워크 정책으로 공식 등록 문서를 읽지 못해 앱 등록과 플랜 사용 권한은 미확인이다. |
+| M5 공식 ChatGPT 로그인 | PASS-HOST / PASS-BUILD / PENDING-DEVICE | 공식 동적 등록, 루프백 콜백, ID 토큰 검증, DPAPI 계정 보호와 ChatGPT 플랜 텍스트 공급자를 연결했다. Surface RT 브라우저, 실제 계정 동의·응답·갱신·로그아웃 검증이 남았다. |
 | M6–M9 추가 공급자·릴리스 | NOT-STARTED | 실제 기기, 공급자 권한, 인증·보안·성능 테스트를 각 게이트에서 판정한다. |
 
 ## M0 저장소 및 기준 확인
@@ -340,3 +340,26 @@ Cloud의 `33100` 서버에서 다운로드한 ZIP의 무결성과 내부 체크�
 - `developers.openai.com`의 두 공식 문서 경로를 다시 확인했다. 현재 Cloud
   프록시는 여전히 HTTP 403으로 연결을 거부한다. 앱 등록, 브라우저 콜백,
   토큰 갱신·철회, ChatGPT 플랜 추론은 등록 조건을 확인한 뒤 검증한다.
+
+### 2026-12-06 공식 ChatGPT 플랜 로그인 미리보기
+
+- 허용 목록 갱신 후 공식 등록 문서와 프리뷰 제한 문서가 HTTP 200으로 열렸다.
+  로컬 오픈소스 앱의 공식 공개 클라이언트 등록 경로를 확인했다. 첫 로그인에서
+  `dynamic_agent_client`를 사용하고, 발급된 클라이언트 ID를 계정별로 보관한다.
+  [등록 및 로그인](https://developers.openai.com/siwc/token-sharing-open-source/sign-in)
+- 고정 IPv4 루프백 경로와 새 state·nonce·PKCE를 사용한다. 콜백을 받은 뒤
+  공개 JWKS로 ID 토큰의 RS256 서명, 발급자, 대상, 시각, nonce와 계정 식별자를
+  검증한다. OAuth 토큰 교환의 리디렉션을 차단했다. Windows DPAPI로 계정별
+  자격증명을 보호하고 파일 교체와 배타적 잠금으로 갱신을 직렬화했다.
+  [계정과 세션](https://developers.openai.com/siwc/token-sharing-open-source/profiles-and-sessions)
+- `OpenAI (ChatGPT plan)`은 동의가 확인된 계정의 OAuth 토큰으로
+  `api.openai.com/v1/responses`에 `store=false`, `stream=true` 텍스트 요청을
+  보낸다. 모델은 해당 계정이 반환한 목록에서 선택한다. 이 미리보기는 텍스트
+  대화를 대상으로 한다. [프리뷰 제한](https://developers.openai.com/siwc/token-sharing-open-source/preview-limitations)
+- Linux에서 M5 자동 검사 9건(Win32 CNG 1건 건너뜀), net 5건, HTTP 4건 통과.
+  모의 공급자로 모델 선택, 첫 응답, 새 토큰 사용, 로그아웃을 추가 검증했다.
+  ARM32 GUI·콘솔 실행 파일과 `Run-M5-Validation.cmd`를 패키징했다.
+  SHA-256은 `02d5aaf3750bca36477105d17ebcb2f79b1a2b25a530a1e47f0fda2437b6d17f`이다.
+- Surface RT에서 브라우저 로그인과 계정 동의, 첫 스트리밍 응답, 로그아웃을
+  한 번의 실행 절차에서 확인한다. 실제 만료·갱신과 계정 정책은 실기에서
+  따로 확인해야 한다. [M5 통합 검증 절차](../../tests/rt/m5-smoke/README-M5.txt)

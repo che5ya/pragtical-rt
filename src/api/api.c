@@ -17,6 +17,7 @@ int luaopen_audio(lua_State *L);
 
 #ifdef _WIN32
   int luaopen_dpapi(lua_State *L);
+  int luaopen_auth_crypto(lua_State *L);
 #endif
 
 #ifdef PRAGTICAL_NET
@@ -71,6 +72,7 @@ static const luaL_Reg libs[] = {
   { "audio",      luaopen_audio      },
 #ifdef _WIN32
   { "dpapi",      luaopen_dpapi      },
+  { "auth_crypto", luaopen_auth_crypto },
 #endif
   LUA_NET
   LUA_REPL

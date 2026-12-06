@@ -451,6 +451,11 @@ static int mm_address_gc(lua_State* L) {
 
 static int m_server_accept(lua_State* L) {
   Server* self = (Server*) luaL_checkudata(L, 1, API_TYPE_NET_SERVER);
+  if (!self->server) {
+    lua_pushnil(L);
+    lua_pushliteral(L, "server closed");
+    return 2;
+  }
 
   NET_StreamSocket *client_socket = NULL;
   bool accepted = NET_AcceptClient(self->server, &client_socket);
@@ -482,7 +487,10 @@ static int m_server_get_port(lua_State* L) {
 
 static int mm_server_gc(lua_State* L) {
   Server* self = (Server*) luaL_checkudata(L, 1, API_TYPE_NET_SERVER);
-  NET_DestroyServer(self->server);
+  if (self->server) {
+    NET_DestroyServer(self->server);
+    self->server = NULL;
+  }
   return 0;
 }
 
@@ -856,6 +864,7 @@ static const struct luaL_Reg net_address_object[] = {
 static const struct luaL_Reg net_server_object[] = {
   { "accept",   m_server_accept   },
   { "get_port", m_server_get_port },
+  { "close",    mm_server_gc      },
   { "__gc",     mm_server_gc      },
   { NULL, NULL}
 };

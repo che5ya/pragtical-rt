@@ -22,4 +22,17 @@ function dpapi.protect(data, purpose) end
 ---@return string? error Windows error on failure.
 function dpapi.unprotect(blob, purpose) end
 
+---Take an exclusive account-store lock. Its Windows handle closes on GC.
+---@param path string Path in the application's data directory.
+---@return table? lock Call lock:close() to release the lock.
+---@return string? error
+function dpapi.lock(path) end
+
+---Write an already protected blob via a temporary file in the destination directory.
+---@param path string
+---@param blob string
+---@return boolean? written
+---@return string? error
+function dpapi.write(path, blob) end
+
 return dpapi

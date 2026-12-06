@@ -23,6 +23,21 @@ USERDIR = (system.get_file_info(EXEDIR .. PATHSEP .. 'user') and (EXEDIR .. PATH
        or ((os.getenv("XDG_CONFIG_HOME") and os.getenv("XDG_CONFIG_HOME") .. PATHSEP .. "pragtical"))
        or (HOME and (HOME .. PATHSEP .. '.config' .. PATHSEP .. 'pragtical'))
 
+local native_net = rawget(_G, "net")
+if native_net then
+  local bundle = os.getenv("PRAGTICAL_CA_BUNDLE")
+  if not bundle or bundle == "" then
+    local user_bundle = USERDIR .. PATHSEP .. "cacert.pem"
+    local installed_bundle = DATADIR .. PATHSEP .. "cacert.pem"
+    if system.get_file_info(user_bundle) then
+      bundle = user_bundle
+    elseif system.get_file_info(installed_bundle) then
+      bundle = installed_bundle
+    end
+  end
+  native_net.set_cacert_path(bundle or "")
+end
+
 -- Backend selection happens when the first font or window is created. A soft
 -- restart retains those native resources, so only apply this on process startup.
 local renderer_override = os.getenv("PRAGTICAL_RENDERER")

@@ -34,25 +34,16 @@ net.datagram = {}
 ---@alias net.status "success" | "waiting" | "failure"
 
 ---
----Set the path of CA bundle to use for validation on ssl connections.
+---Set the path of the trusted CA bundle used by TLS connections.
 ---
----Note: on linux, freebsd and other unix based operating systems the
----default system bundle will be use if found. On windows and macOS
----you will need to set a CA bundle manually, if not set, transmission of data
----thru a ssl connection will still work but, validation of certificates
----authenticity will not be performed.
+---Set an empty string to restore platform defaults, when available. An explicit
+---missing or invalid CA bundle prevents a TLS connection from opening.
 ---
 ---@param path string
 function net.set_cacert_path(path) end
 
 ---
----Get the currently set CA bundle use for validation on ssl connections.
----
----Note: on linux, freebsd and other unix based operating systems the
----default system bundle will be returned if found. On windows and macOS
----this will always return nil so you will need to set a CA bundle manually,
----transmission of data thru a ssl connection will still work but, validation
----of certificates authenticity will not be performed.
+---Get the readable CA bundle path for TLS, or nil when no valid bundle is available.
 ---
 ---@return string? cacert_bundle_path
 function net.get_cacert_path() end

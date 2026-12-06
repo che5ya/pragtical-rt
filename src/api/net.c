@@ -1,3 +1,4 @@
+#include <SDL3/SDL_iostream.h>
 #include <SDL3_net/SDL_net.h>
 #include <stdbool.h>
 #include <stdio.h>
@@ -113,14 +114,24 @@ static bool is_ssl_retryable_write(int rc) {
     rc == MBEDTLS_ERR_SSL_WANT_WRITE;
 }
 
-bool load_cacert_bundle(mbedtls_x509_crt *cacert) {
-  // load previous or path to custom bundle like https://curl.se/ca/cacert.pem
-  if (
-    strlen(CACERT_BUNDLE) > 0
-    &&
-    mbedtls_x509_crt_parse_file(cacert, CACERT_BUNDLE) == 0
-  )
-    return true;
+static bool parse_cacert_bundle(mbedtls_x509_crt *cacert, const char *path) {
+  size_t size;
+  unsigned char *data = SDL_LoadFile(path, &size);
+  if (!data) return false;
+
+  /* SDL_LoadFile appends a NUL, which Mbed TLS requires for PEM input. */
+  int rc = size ? mbedtls_x509_crt_parse(cacert, data,
+    data[0] == 0x30 ? size : size + 1) : -1;
+  SDL_free(data);
+  if (rc == 0) return true;
+  mbedtls_x509_crt_free(cacert);
+  mbedtls_x509_crt_init(cacert);
+  return false;
+}
+
+static const char *load_cacert_bundle(mbedtls_x509_crt *cacert) {
+  if (CACERT_BUNDLE[0])
+    return parse_cacert_bundle(cacert, CACERT_BUNDLE) ? CACERT_BUNDLE : NULL;
 
 #if defined(SDL_PLATFORM_LINUX) || defined(SDL_PLATFORM_UNIX) || \
     defined(SDL_PLATFORM_FREEBSD) || defined(SDL_PLATFORM_NETBSD) || \
@@ -136,14 +147,11 @@ bool load_cacert_bundle(mbedtls_x509_crt *cacert) {
   };
 
   for (int i = 0; paths[i]; i++) {
-    if (mbedtls_x509_crt_parse_file(cacert, paths[i]) == 0) {
-      strcpy(CACERT_BUNDLE, paths[i]);
-      return true;
-    }
+    if (parse_cacert_bundle(cacert, paths[i])) return paths[i];
   }
 #endif
 
-  return false;
+  return NULL;
 }
 
 /******************************************************************************/
@@ -154,25 +162,20 @@ static int f_set_cacert_path(lua_State* L) {
   size_t len;
   const char* path = luaL_checklstring(L, 1, &len);
   luaL_argcheck(L, len < sizeof(CACERT_BUNDLE), 1, "CA bundle path too long");
+  luaL_argcheck(L, strlen(path) == len, 1, "CA bundle path contains NUL");
   strcpy(CACERT_BUNDLE, path);
   return 0;
 }
 
 static int f_get_cacert_path(lua_State* L) {
-  if (strlen(CACERT_BUNDLE) > 0) {
-    lua_pushstring(L, CACERT_BUNDLE);
-  } else {
-    mbedtls_x509_crt cacert;
-    mbedtls_x509_crt_init(&cacert);
-
-    if (load_cacert_bundle(&cacert))
-      lua_pushstring(L, CACERT_BUNDLE);
-    else
-      lua_pushnil(L);
-
-    mbedtls_x509_crt_free(&cacert);
+  if (psa_crypto_init() != PSA_SUCCESS) {
+    lua_pushnil(L);
+    return 1;
   }
-
+  mbedtls_x509_crt cacert;
+  mbedtls_x509_crt_init(&cacert);
+  lua_pushstring(L, load_cacert_bundle(&cacert));
+  mbedtls_x509_crt_free(&cacert);
   return 1;
 }
 
@@ -227,17 +230,9 @@ static int f_open_tcp(lua_State* L) {
   unsigned short port = luaL_checkinteger(L, 2);
   bool ssl = lua_isnoneornil(L, 3) ? false : lua_toboolean(L, 3);
 
-  NET_StreamSocket* socket = NET_CreateClient(address->address, port, 0);
-
-  if (socket == NULL) {
-    lua_pushnil(L);
-    lua_pushstring(L, SDL_GetError());
-    return 2;
-  }
-
   Connection* self = lua_newuserdata(L, sizeof(Connection));
   self->type = TCP;
-  self->socket = socket;
+  self->socket = NULL;
   self->port = port;
   self->is_ssl = ssl;
   self->ssl_io_error[0] = '\0';
@@ -245,15 +240,21 @@ static int f_open_tcp(lua_State* L) {
   luaL_setmetatable(L, API_TYPE_NET_TCP);
 
   int rc = 0;
+  const char *error = NULL;
   if (ssl) {
     mbedtls_ssl_init(&self->ssl);
     mbedtls_ssl_config_init(&self->conf);
     mbedtls_x509_crt_init(&self->cacert);
 
+    if (!address->hostname[0]) {
+      error = "TLS server name is required";
+      goto connection_error;
+    }
+
     psa_status_t status = psa_crypto_init();
     if (status != PSA_SUCCESS) {
       rc = MBEDTLS_ERR_SSL_INTERNAL_ERROR;
-      goto ssl_error;
+      goto connection_error;
     }
 
     if (
@@ -264,37 +265,43 @@ static int f_open_tcp(lua_State* L) {
         MBEDTLS_SSL_PRESET_DEFAULT
       )) != 0
     )
-      goto ssl_error;
+      goto connection_error;
 
-    if (load_cacert_bundle(&self->cacert)) {
-      mbedtls_ssl_conf_ca_chain(&self->conf, &self->cacert, NULL);
-      mbedtls_ssl_conf_authmode(&self->conf, MBEDTLS_SSL_VERIFY_REQUIRED);
-    } else {
-      mbedtls_ssl_conf_authmode(&self->conf, MBEDTLS_SSL_VERIFY_NONE);
+    if (!load_cacert_bundle(&self->cacert)) {
+      error = "TLS trust bundle missing or invalid";
+      goto connection_error;
     }
+    mbedtls_ssl_conf_ca_chain(&self->conf, &self->cacert, NULL);
+    mbedtls_ssl_conf_authmode(&self->conf, MBEDTLS_SSL_VERIFY_REQUIRED);
+    mbedtls_ssl_conf_min_tls_version(&self->conf, MBEDTLS_SSL_VERSION_TLS1_2);
 
     if ((rc = mbedtls_ssl_setup(&self->ssl, &self->conf)) != 0)
-      goto ssl_error;
+      goto connection_error;
 
     if((rc = mbedtls_ssl_set_hostname(&self->ssl, address->hostname)) != 0)
-      goto ssl_error;
+      goto connection_error;
 
     mbedtls_ssl_set_bio(
       &self->ssl, self, sdl_mbedtls_send, sdl_mbedtls_recv, NULL
     );
   }
 
+  self->socket = NET_CreateClient(address->address, port, 0);
+  if (!self->socket) {
+    error = SDL_GetError();
+    goto connection_error;
+  }
   return 1;
 
-ssl_error:
-  mbedtls_ssl_free(&self->ssl);
-  mbedtls_ssl_config_free(&self->conf);
-  mbedtls_x509_crt_free(&self->cacert);
-  NET_DestroyStreamSocket(socket);
-  self->socket = NULL;
-
+connection_error:
+  if (ssl) {
+    mbedtls_ssl_free(&self->ssl);
+    mbedtls_ssl_config_free(&self->conf);
+    mbedtls_x509_crt_free(&self->cacert);
+  }
   lua_pushnil(L);
-  push_ssl_error(L, rc, self);
+  if (error) lua_pushstring(L, error);
+  else push_ssl_error(L, rc, self);
 
   return 2;
 }

@@ -222,3 +222,16 @@ scripts/rt/package-m7-m8-validation.sh "$toolchain" "$m5_zip" \
 새 폴더에 풀고 `Run-M7-M8-Validation.cmd`를 한 번 실행한다. Q는 짧은 검증,
 F는 10회 재시작, 60초 유휴 상태 및 4시간 이상 반복 편집을 포함한다. 실행 결과는
 `m7-m8-validation.txt`에 모인다. [실기 안내](../../tests/rt/m8-validation/README-M7-M8.txt)
+
+## M9 Windows RT 8.1 릴리스 ZIP
+
+검증한 M6 ZIP에서 실행 파일, 런타임, CA 인증서 및 라이선스를 가져온다. 기존
+Assistant와 출시용 공급자 설정은 `data/plugins`에 배치하고, 사용자 설정은
+`user`에서 관리한다. 스크립트는 ARMNT/NT 6.3 PE 헤더, 파일 체크섬을 확인하고
+릴리스에 첨부할 ZIP과 `.sha256` 파일을 만든다.
+
+```sh
+scripts/rt/package-release.sh "$toolchain" "$m6_zip" rt-3.16.0.1 build-rt-release
+```
+
+릴리스 태그는 `BUILD-INFO.txt`의 소스 커밋을 가리킨다. [사용 안내 및 알려진 제한](RELEASE.md)

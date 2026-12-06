@@ -23,6 +23,7 @@ local function set_test_key()
     save = { set_label = function() end },
     show = function() end,
     hide = function() end,
+    destroy = function() end,
   }
   local original = package.loaded["widget.inputdialog"]
   package.loaded["widget.inputdialog"] = function() return dialog end
@@ -169,6 +170,19 @@ end)
 
 local smoke_project = EXEDIR .. PATHSEP .. "smoke-project"
 local smoke_tool = "read_rt_smoke_sample"
+
+if package.loaded["plugins.rt_openai"] then
+  test.test("RT release registers its providers without the validation tools", function()
+    local agent = assistant.get_agent("openai")():configure({})
+    test.is_nil(assistant.get_agent("codex"))
+    test.not_nil(assistant.get_agent("chatgpt_plan"))
+    test.ok(command.is_valid("chatgpt-plan:continue-with-chatgpt"))
+    test.ok(command.is_valid("cursor-cloud:enter-api-key"))
+    test.same(agent:tool_names_for_mode(test_conversation(agent, smoke_project)), {})
+    test.not_ok(agent:tool_is_enabled(smoke_tool))
+  end)
+  return
+end
 
 test.test("Smoke read rejects other tools, paths, and arguments", function()
   local agent = assistant.get_agent("openai")():configure({})

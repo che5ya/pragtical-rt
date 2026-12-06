@@ -1,6 +1,7 @@
 -- mod-version: 3.16 -- priority: 110
 -- SPDX-License-Identifier: MIT
--- Installed only in the network-enabled device test package.
+-- Shared by the RT release and the OpenAI device validation package.
+local validation_profile = (...) == "plugins.rt_openai_probe"
 local assistant = require "plugins.assistant"
 local command = require "core.command"
 local common = require "core.common"
@@ -14,13 +15,14 @@ local tool_context = require "plugins.assistant.tool_context"
 local openai = assert(assistant.get_agent("openai"))
 local HttpBackend = assert(assistant.get_backend("http"))
 local endpoint = "https://api.openai.com"
-local smoke_project = common.normalize_path(EXEDIR .. PATHSEP .. "smoke-project")
+local smoke_project = validation_profile
+  and common.normalize_path(EXEDIR .. PATHSEP .. "smoke-project")
 local smoke_tool = "read_rt_smoke_sample"
 local smoke_filename = "sample.txt"
 local smoke_contents = "Pragtical RT editor smoke fixture\n한글 표시와 입력을 확인합니다.\nRT_SMOKE_FIND\n"
 local session_key
 local tool_contexts = setmetatable({}, { __mode = "k" })
-local m4_edit = os.getenv("PRAGTICAL_RT_M4_VALIDATION") == "1"
+local m4_edit = validation_profile and os.getenv("PRAGTICAL_RT_M4_VALIDATION") == "1"
   and require "plugins.rt_m4_validation.edit"
 
 local function report_m4(status)
@@ -78,7 +80,7 @@ assistant.register_agent("openai", function()
     return self
   end
   local function can_read_smoke_sample(conversation)
-    return conversation and conversation.project_dir == smoke_project
+    return validation_profile and conversation and conversation.project_dir == smoke_project
       and not permission.autopilot(agent, conversation)
   end
   local function can_edit_m4(conversation)
@@ -90,7 +92,7 @@ assistant.register_agent("openai", function()
     return can_read_smoke_sample(conversation) and { smoke_tool } or {}
   end
   function agent:tool_is_enabled(name)
-    return name == smoke_tool or (m4_edit and name == m4_edit.name)
+    return validation_profile and (name == smoke_tool or (m4_edit and name == m4_edit.name))
   end
   if m4_edit then
     local tool = m4_edit.tool(smoke_project, can_edit_m4)
@@ -108,36 +110,38 @@ assistant.register_agent("openai", function()
       return display(self, call)
     end
   end
-  agent:register_tool(smoke_tool, {
-    description = "Read the bundled sample.txt to confirm the RT smoke project can read a file.",
-    params = { { name = "path", type = "string", enum = { smoke_filename } } },
-    additional_properties = false,
-    callback_arguments = true,
-    read_only = true,
-    requires_approval = function() return true end,
-    allow_session_approval = false,
-    callback = function(args)
-      if not can_read_smoke_sample(tool_context.active_conversation())
-        or type(args) ~= "table" or args.path ~= smoke_filename
-        or next(args) ~= "path" or next(args, "path") ~= nil
-      then
-        return false, "This test can read only sample.txt in the bundled smoke project."
-      end
-      -- The path is constant. Return bytes only if they match the public test file.
-      local path = smoke_project .. PATHSEP .. smoke_filename
-      local directory, info = system.get_file_info(smoke_project), system.get_file_info(path)
-      if not directory or directory.symlink or not info or info.type ~= "file" then
-        return false, "The bundled sample.txt is unavailable."
-      end
-      if info.size ~= #smoke_contents then return false, "The bundled sample.txt was changed." end
-      local file = io.open(path, "rb")
-      if not file then return false, "The bundled sample.txt could not be opened." end
-      local contents = file:read(#smoke_contents + 1)
-      file:close()
-      if contents ~= smoke_contents then return false, "The bundled sample.txt was changed." end
-      return true, contents
-    end,
-  })
+  if validation_profile then
+    agent:register_tool(smoke_tool, {
+      description = "Read the bundled sample.txt to confirm the RT smoke project can read a file.",
+      params = { { name = "path", type = "string", enum = { smoke_filename } } },
+      additional_properties = false,
+      callback_arguments = true,
+      read_only = true,
+      requires_approval = function() return true end,
+      allow_session_approval = false,
+      callback = function(args)
+        if not can_read_smoke_sample(tool_context.active_conversation())
+          or type(args) ~= "table" or args.path ~= smoke_filename
+          or next(args) ~= "path" or next(args, "path") ~= nil
+        then
+          return false, "This test can read only sample.txt in the bundled smoke project."
+        end
+        -- The path is constant. Return bytes only if they match the public test file.
+        local path = smoke_project .. PATHSEP .. smoke_filename
+        local directory, info = system.get_file_info(smoke_project), system.get_file_info(path)
+        if not directory or directory.symlink or not info or info.type ~= "file" then
+          return false, "The bundled sample.txt is unavailable."
+        end
+        if info.size ~= #smoke_contents then return false, "The bundled sample.txt was changed." end
+        local file = io.open(path, "rb")
+        if not file then return false, "The bundled sample.txt could not be opened." end
+        local contents = file:read(#smoke_contents + 1)
+        file:close()
+        if contents ~= smoke_contents then return false, "The bundled sample.txt was changed." end
+        return true, contents
+      end,
+    })
+  end
   function agent:get_api_key()
     if self.base_url == endpoint then return session_key end
   end
@@ -315,6 +319,10 @@ settings.auto_compact = false
 settings.web_search_tools = false
 settings.mcp.enabled = false
 
+if not validation_profile then
+  assistant.unregister_agent("codex")
+end
+
 command.add(nil, {
   ["rt-openai:enter-session-key"] = function()
     local InputDialog = require "widget.inputdialog"
@@ -333,6 +341,7 @@ command.add(nil, {
     function dialog:on_close()
       self.text:set_text("")
       self:hide()
+      self:destroy()
     end
     dialog:show()
   end,
@@ -341,3 +350,12 @@ command.add(nil, {
     core.log("OpenAI session key cleared.")
   end,
 })
+
+if not validation_profile then
+  core.menu_view:register({ "tools", "assistant" }, {
+    { id = "openai-key", text = "OpenAI API Key", items = {
+      { id = "enter", text = "Enter Session Key...", command = "rt-openai:enter-session-key" },
+      { id = "clear", text = "Clear Session Key", command = "rt-openai:clear-session-key" },
+    } },
+  }, "rt-openai")
+end

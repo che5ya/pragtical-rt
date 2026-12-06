@@ -1,6 +1,7 @@
 -- mod-version: 3.16 -- priority: 120
 -- SPDX-License-Identifier: MIT
--- Installed only in the M5 device validation package.
+-- Shared by the RT release and the M5 device validation package.
+local release_profile = (...) == "plugins.rt_chatgpt"
 local assistant = require "plugins.assistant"
 local OpenAI = require "plugins.assistant.agent.openai"
 local Backend = require "plugins.assistant.backend"
@@ -22,7 +23,7 @@ local terminal_refresh_errors = {
 }
 
 local function report(status)
-  if os.getenv("PRAGTICAL_RT_M5_VALIDATION") ~= "1" then return end
+  if release_profile or os.getenv("PRAGTICAL_RT_M5_VALIDATION") ~= "1" then return end
   local file = io.open(EXEDIR .. PATHSEP .. "m5-validation.txt", "ab")
   if file then
     file:write(status .. "\r\n")
@@ -198,6 +199,16 @@ command.add(nil, {
     end)
   end,
 })
+
+if release_profile then
+  core.menu_view:register({ "tools", "assistant" }, {
+    { id = "chatgpt-plan", text = "ChatGPT Plan", items = {
+      { id = "sign-in", text = "Continue with ChatGPT...", command = "chatgpt-plan:continue-with-chatgpt" },
+      { id = "new", text = "New Conversation...", command = "chatgpt-plan:new-conversation" },
+      { id = "sign-out", text = "Sign Out", command = "chatgpt-plan:sign-out" },
+    } },
+  }, "rt-chatgpt-plan")
+end
 
 assistant.register_agent(provider, function()
   local account = store and store:active()

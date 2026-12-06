@@ -10,7 +10,7 @@
 | M3 Assistant UI·프로젝트 세션 | PASS-DEVICE (사용자 보고) | 사용자가 RT에서 오프라인 Assistant 검사 절차가 정상이라고 확인했다. Linux의 별도 프로세스 복원도 통과. |
 | M4 네트워크·OpenAI | PASS-DEVICE (통합 검증) | Surface RT에서 자동 검사 14건 통과, 실제 Responses 요청에서 승인한 두 fixture 수정과 응답 완료 확인. 스트리밍 중 입력 반응은 사용자 확인. |
 | M5 공식 ChatGPT 로그인 | PASS-DEVICE (로그인·동의·첫 응답·로그아웃) / 실제 토큰 갱신 대기 | Surface RT의 자동 검사 14건 통과. 실제 ChatGPT 플랜 권한과 스트리밍 완료, 로그아웃을 확인했다. 토큰 갱신은 호스트 모의 공급자로 검증했다. |
-| M6 Cursor Cloud Agents | PASS-HOST (미리보기) / 실기 대기 | 작업 생성·폴링·결과 검토·후속 요청·취소를 모의 API로 검증했다. ARM32 ZIP과 한 번의 실기 검증 절차를 준비했다. |
+| M6 Cursor Cloud Agents | PASS-DEVICE (첫 작업·결과 조회) / 변경 검토·복원 대기 | Surface RT에서 실제 GitHub 저장소의 원격 작업을 실행하고 완료 상태와 한국어 응답을 확인했다. |
 | M7–M9 Codex·IDE 안정화·릴리스 | NOT-STARTED | 실제 기기, 공급자 권한, 인증·보안·성능 테스트를 각 게이트에서 판정한다. |
 
 ## M0 저장소 및 기준 확인
@@ -403,3 +403,12 @@ Cloud의 `33100` 서버에서 다운로드한 ZIP의 무결성과 내부 체크�
   대상으로 한 GUI·콘솔, DPAPI import, 검증 배치 `Run-M6-Validation.cmd`와
   내부 SHA-256을 확인했다. ZIP SHA-256은
   `14981083e4011de6f78de64c0ffd049dec32c5028d98441578bb2214d958456c`이다.
+
+### 2026-12-06 Surface RT에서 첫 Cursor Cloud 작업 통과
+
+- 사용자가 Cursor API 키를 입력하고 `che5ya/pragtical-rt`의 `rt-port`를
+  시작 브랜치로 지정했다. 실기 화면의 Cursor Cloud Result Preview에서 에이전트와
+  실행 ID, `FINISHED` 상태 및 Pragtical을 설명하는 한국어 응답을 확인했다.
+  이 계정에서 원격 작업 생성, 완료 상태 조회, 결과 표시가 동작했다.
+- 원격 작업 브랜치의 파일 변경 검토와 편집기 재실행 후 복원은 실기 확인을
+  대기한다. 실제 후속 요청과 취소도 호스트 모의 API까지 검증했다.

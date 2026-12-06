@@ -39,7 +39,7 @@ if [[ $# == 3 ]]; then
   cp "$repo/tests/rt/openai-probe/rt_openai_probe.lua" "$stage/user/plugins/"
   cp "$repo/tests/rt/openai-probe/README-OPENAI.txt" "$stage/"
   cp "$repo/tests/rt/openai-probe/openai-tls.lua" "$stage/evidence/"
-  printf 'Provider: OpenAI Responses API, in-memory session key, chat only\n' >> "$stage/evidence/ASSISTANT-INFO.txt"
+  printf 'Provider: OpenAI Responses API, in-memory session key, approved public fixture read\n' >> "$stage/evidence/ASSISTANT-INFO.txt"
 else
   cp "$repo/tests/rt/assistant-smoke/rt_assistant_smoke.lua" "$stage/user/plugins/"
   cp "$repo/tests/rt/assistant-smoke/README-ASSISTANT.txt" "$stage/"

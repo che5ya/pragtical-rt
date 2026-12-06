@@ -31,6 +31,24 @@ does not provide this API key.
 3. In the OpenAI panel enter a small non-sensitive prompt,
    for example: Reply with a one-line greeting in Korean. Press Ctrl+Enter.
 4. Check whether a reply appears. Report only the result or error message.
-   The provider uses the OpenAI Responses API. This build tests conversation;
-   editor tool calls are disabled for this OpenAI profile.
+   The provider uses the OpenAI Responses API.
 5. Close the editor or use RT OpenAI: Clear Session Key for later requests.
+
+Project read verification
+-------------------------
+
+Start Pragtical with the bundled smoke-project as shown above. Open a fresh
+Assistant session, choose gpt-5.6-luna (API default) and send:
+
+  Use read_rt_smoke_sample to read sample.txt and reply with its last line only.
+
+The Approve tool dialog should show read_rt_smoke_sample and sample.txt.
+Choose Allow to share the public fixture with OpenAI. Expect RT_SMOKE_FIND.
+Send the same prompt in a fresh session and choose Deny to exercise rejection.
+The tool activity should show a denial; report that status rather than the
+model's wording. Start fresh so the previous result is absent from history.
+
+The probe only exposes one read tool in the bundled smoke-project. The tool
+checks the file against the original fixture bytes before returning them.
+It requires approval for each call and is unavailable in Autopilot.
+File edits and command execution are disabled for this OpenAI profile.

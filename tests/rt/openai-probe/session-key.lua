@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: MIT
 local assistant = require "plugins.assistant"
 local command = require "core.command"
+local core = require "core"
 local test = require "core.test"
 local Conversation = require "plugins.assistant.conversation"
 local http = require "core.http"
@@ -37,7 +38,7 @@ test.test("OpenAI probe uses a masked session key only for the official origin",
   set_test_key()
   agent:configure({ base_url = "https://example.test", tool_calling = true })
   test.equal(agent.base_url, "https://api.openai.com")
-  test.not_ok(agent.capabilities.tool_calling)
+  test.is_nil(agent:build_payload(Conversation(agent, "other-project")).tools)
   test.equal(agent:get_headers().Authorization, "Bearer sk-test-fixture")
   agent.base_url = "https://example.test"
   test.is_nil(agent:get_headers().Authorization)
@@ -158,4 +159,94 @@ test.test("Luna receives a streaming request without unsupported sampling option
   test.is_nil(request.body.top_p)
   test.is_nil(request.body.reasoning)
   test.equal(reply, "안녕하세요!")
+end)
+
+local smoke_project = EXEDIR .. PATHSEP .. "smoke-project"
+local smoke_tool = "read_rt_smoke_sample"
+
+test.test("Smoke read rejects other tools, paths, and arguments", function()
+  local agent = assistant.get_agent("openai")():configure({})
+  local outside = Conversation(agent, "other-project")
+  local inside = Conversation(agent, smoke_project)
+  test.same(agent:tool_names_for_mode(outside), {})
+  test.same(agent:tool_names_for_mode(inside), { smoke_tool })
+  agent._assistant_tool_conversation = outside
+  test.not_ok(agent:execute_tool({ name = smoke_tool, arguments = { path = "sample.txt" } }))
+  agent._assistant_tool_conversation = inside
+  test.not_ok(agent:execute_tool({ name = smoke_tool, arguments = { path = "second.txt" } }))
+  test.not_ok(agent:execute_tool({ name = smoke_tool, arguments = { path = "sample.txt", extra = true } }))
+  test.not_ok(agent:execute_tool({ name = "apply_patch", arguments = {} }))
+  test.not_ok(agent:execute_tool({ name = "exec_command", arguments = {} }))
+end)
+
+test.test("OpenAI smoke read awaits approval and sends the matching tool result", function()
+  set_test_key()
+  local agent = assistant.get_agent("openai")():configure({})
+  agent.model = "gpt-5.6-luna"
+  local original_request = http.request
+  local original_background_thread = core.add_background_thread
+  local original_thread = core.add_thread
+  local function run_thread(fn)
+    fn()
+    return "smoke-test-thread"
+  end
+  core.add_background_thread, core.add_thread = run_thread, run_thread
+  local ok, err = pcall(function()
+    for _, decision in ipairs({ "allow", "deny" }) do
+      local backend = assistant.get_backend("http")()
+      local conversation = Conversation(agent, smoke_project)
+      conversation:add("user", "Use the smoke tool to read sample.txt.", { autosave = false })
+      local bodies, approval, reply = {}
+      http.request = function(method, url, options)
+        test.equal(method, "POST")
+        test.equal(url, "https://api.openai.com/v1/responses")
+        table.insert(bodies, json.decode(options.body))
+        options.on_header({ status = 200 })
+        local function event(data)
+          options.on_chunk("data: " .. json.encode(data) .. "\r\n\r\n")
+        end
+        if #bodies == 1 then
+          event({
+            type = "response.output_item.added", output_index = 0,
+            item = { type = "function_call", id = "fc_rt", call_id = "call_rt", name = smoke_tool, arguments = "" },
+          })
+          event({
+            type = "response.function_call_arguments.done", output_index = 0,
+            item_id = "fc_rt", arguments = '{"path":"sample.txt"}',
+          })
+        else
+          event({ type = "response.output_text.delta", delta = "Test reply" })
+        end
+        event({ type = "response.completed", response = { status = "completed" } })
+        options.on_done(true, nil, nil, { status = 200 })
+      end
+      backend:send(agent, conversation, function(success, failure, text, meta)
+        assert(success, failure)
+        if meta and meta.event == "tool_call_request" then approval = meta.request end
+        if meta and meta.done then reply = text end
+      end)
+      test.equal(#bodies, 1)
+      test.equal(#bodies[1].tools, 1)
+      test.equal(bodies[1].tools[1].name, smoke_tool)
+      test.not_nil(approval)
+      test.equal(approval.call.arguments.path, "sample.txt")
+      test.equal(#approval.options, 2)
+      backend:resolve_tool_call(agent, conversation, approval, decision, function(success, failure)
+        assert(success, failure)
+      end)
+      test.equal(#bodies, 2)
+      local output = bodies[2].input[#bodies[2].input]
+      test.equal(output.type, "function_call_output")
+      test.equal(output.call_id, "call_rt")
+      if decision == "allow" then
+        test.contains(output.output, "RT_SMOKE_FIND")
+      else
+        test.not_ok(output.output:find("RT_SMOKE_FIND", 1, true))
+      end
+      test.equal(reply, "Test reply")
+    end
+  end)
+  http.request = original_request
+  core.add_background_thread, core.add_thread = original_background_thread, original_thread
+  assert(ok, err)
 end)

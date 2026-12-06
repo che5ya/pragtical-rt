@@ -8,7 +8,7 @@
 | M1 ARM32 ABI | PASS-DEVICE (Win32 smoke) | Surface RT 1 / Windows RT 8.1에서 콘솔 5개 검사와 GUI 한글 표시 확인. 콘솔·GUI 종료 코드 0. 편집기 전체 API와 TLS는 후속 검증. |
 | M2 SDL3·코어 | PASS-DEVICE | Surface RT 1에서 SDL surface 편집기, 프로젝트 트리, 두 탭, 한글 표시·입력, UTF-8 한글 파일명 저장과 다시 열기, 프로젝트 검색 확인. |
 | M3 Assistant UI·프로젝트 세션 | PASS-DEVICE (사용자 보고) | 사용자가 RT에서 오프라인 Assistant 검사 절차가 정상이라고 확인했다. Linux의 별도 프로세스 복원도 통과. |
-| M4 네트워크·OpenAI | PASS-DEVICE (HTTPS·모델 선택·첫 대화) / 도구 검증 대기 | RT에서 인증서·호스트 이름 검증, 계정 모델 선택, `gpt-5.6-luna` 한글 응답 확인. 승인된 2파일 수정과 diff·취소·오류 검증이 남았다. |
+| M4 네트워크·OpenAI | PASS-DEVICE (HTTPS·모델 선택·첫 대화) / 읽기 PASS-HOST | RT에서 `gpt-5.6-luna` 한글 응답 확인. 공개 테스트 파일 읽기의 승인·거부는 호스트에서 통과했다. 읽기 실기와 2파일 수정·diff·취소·오류 검증이 남았다. |
 | M5–M9 계정 인증·추가 공급자·릴리스 | NOT-STARTED | 실제 기기, 공급자 권한, 인증·보안·성능 테스트를 각 게이트에서 판정한다. |
 
 ## M0 저장소 및 기준 확인
@@ -212,9 +212,23 @@ Cloud의 `33100` 서버에서 다운로드한 ZIP의 무결성과 내부 체크�
 - 이 실기는 실제 OpenAI 응답 완료와 한글 표시를 확인했다. SSE 델타 조립은 앞선 모의
   시험에서 확인했다. [HANDOFF.md](HANDOFF.md)의 M4 도구 기준인 승인된 2파일 수정,
   diff 일치, 취소·오류 처리는 실기 검증 대기다.
-- 후속 작업에 앞서 도구 경계를 확인했다. 현재 시험 프로필은 `tool_calling`을 끈다.
+- 후속 작업에 앞서 도구 경계를 확인했다. 첫 대화 시험 프로필은 `tool_calling`을 껐다.
   기존 도구의 프로젝트 경계는 경로 정규화와 접두어 비교를 사용하며 Windows의
   `system.absolute_path`는 `_wfullpath`를 호출한다. Windows junction·reparse point의
   실제 대상 경계를 검사해야 한다. 기존 구조화 패치는 승인 전에 읽은 내용을 승인 후
   다시 확인하지 않고 파일을 순차 저장한다. 승인 시점의 외부 변경 재검사와 부분 실패
   처리를 갖춘 뒤 두 파일 fixture로 검증한다.
+
+### 2026-12-06 프로젝트 읽기 도구 시험
+
+- OpenAI 시험 프로필은 패키지의 `smoke-project` 세션에만 `read_rt_smoke_sample`을
+  노출한다. 매 호출마다 승인받고 `sample.txt`가 배포 당시 공개 테스트 파일과 정확히
+  일치할 때만 반환한다. Autopilot, 파일 쓰기, 명령 실행은 이 읽기 시험에서 사용할 수 없다.
+- Linux 모의 Responses API 시험 6건이 통과했다. 승인 전 대기, 승인 후
+  `function_call_output`의 호출 ID·파일 내용, 거부 후 파일 내용 미전송, 다른 프로젝트·파일
+  및 추가 인수 차단을 확인했다. 로그는 `/workspace/scratch/pragtical-rt-m4-fixture-read.log`.
+- `pragtical-rt-m4-project-read.zip`을 만들었다. Cloud 내부 포트 `33100`으로 내려받은
+  사본의 PE32 ARMNT, 내부 파일 체크섬과 플러그인·테스트 파일을 대조했다.
+  SHA-256은 `42fdb4e2ca69bcb0f79b812b055ced7e76d6ae3630b9c191c2f4b51e95f29e68`이다.
+  [실기 절차](../../tests/rt/openai-probe/README-OPENAI.txt)에 따라 `Allow`의
+  `RT_SMOKE_FIND` 응답과 새 세션에서의 `Deny` 기록을 확인한다.

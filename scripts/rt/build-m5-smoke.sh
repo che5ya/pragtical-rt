@@ -14,7 +14,7 @@ probe="$output/m5-credentials.exe"
 "$bin/armv7-w64-mingw32-clang" -std=c11 -O2 -Wall -Wextra -Werror -static \
   -march=armv7-a -mthumb -D_WIN32_WINNT=0x0603 -DWINVER=0x0603 \
   -Wl,--major-os-version,6,--minor-os-version,3,--major-subsystem-version,6,--minor-subsystem-version,3 \
-  -mconsole "$repo/tests/rt/m5-smoke/credentials.c" -lbcrypt -lcrypt32 -o "$probe"
+  -mconsole -I "$repo/src" "$repo/tests/rt/m5-smoke/credentials.c" -lbcrypt -lcrypt32 -o "$probe"
 "$bin/llvm-readobj" --file-headers --coff-imports "$probe" > "$output/m5-credentials.pe.txt"
 
 python3 - "$output/m5-credentials.pe.txt" <<'PY'

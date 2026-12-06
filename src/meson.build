@@ -35,6 +35,8 @@ pragtical_sources = [
 ]
 
 if host_machine.system() == 'windows'
+    pragtical_sources += 'api/dpapi.c'
+    pragtical_deps += cc.find_library('crypt32')
     # Microsoft's DirectWrite headers expose C++ interfaces only. Keep the
     # platform implementation in one source file with a public C interface.
     pragtical_sources += configure_file(

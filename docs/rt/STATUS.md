@@ -9,7 +9,7 @@
 | M2 SDL3·코어 | PASS-DEVICE | Surface RT 1에서 SDL surface 편집기, 프로젝트 트리, 두 탭, 한글 표시·입력, UTF-8 한글 파일명 저장과 다시 열기, 프로젝트 검색 확인. |
 | M3 Assistant UI·프로젝트 세션 | PASS-DEVICE (사용자 보고) | 사용자가 RT에서 오프라인 Assistant 검사 절차가 정상이라고 확인했다. Linux의 별도 프로세스 복원도 통과. |
 | M4 네트워크·OpenAI | PASS-DEVICE (통합 검증) | Surface RT에서 자동 검사 14건 통과, 실제 Responses 요청에서 승인한 두 fixture 수정과 응답 완료 확인. 스트리밍 중 입력 반응은 사용자 확인. |
-| M5 공식 ChatGPT 로그인 | PASS-BUILD (인증 기반) / 등록 조건 확인 대기 | ARM32 난수·PKCE·DPAPI 검사 빌드 완료. Cloud의 네트워크 정책으로 공식 등록 문서 재확인이 막혔다. 앱 등록과 플랜 사용 권한은 미확인이다. |
+| M5 공식 ChatGPT 로그인 | PASS-BUILD (인증 기반) / 등록 조건 확인 대기 | ARM32 난수·PKCE 검사와 편집기의 Windows DPAPI 모듈 빌드 완료. Cloud 네트워크 정책으로 공식 등록 문서를 읽지 못해 앱 등록과 플랜 사용 권한은 미확인이다. |
 | M6–M9 추가 공급자·릴리스 | NOT-STARTED | 실제 기기, 공급자 권한, 인증·보안·성능 테스트를 각 게이트에서 판정한다. |
 
 ## M0 저장소 및 기준 확인
@@ -323,3 +323,20 @@ Cloud의 `33100` 서버에서 다운로드한 ZIP의 무결성과 내부 체크�
   벡터는 호스트 표준 라이브러리로 독립 대조했다. `m5-credentials.exe`의 SHA-256은
   `c3b7c817c647c6102cac3c626ae119d36d497dcb00d1c588603b307d1e8d3960`이다.
   난수와 DPAPI 호출의 실제 Windows RT 실행은 M5 통합 검증에 포함한다.
+
+### 2026-12-06 편집기의 Windows DPAPI 연결
+
+- Windows 편집기에 `dpapi.protect`와 `dpapi.unprotect`를 추가했다. Windows의
+  현재 사용자 범위로 바이너리 데이터를 보호하고, 호출자가 지정한 용도를 DPAPI
+  추가 엔트로피로 사용한다. 네이티브 출력 버퍼를 해제하기 전에 지운다.
+  [DPAPI Lua API](../api/dpapi.lua)
+- ARM32 GUI·콘솔 편집기와 공유 DPAPI 코드를 사용하는 검사 프로그램을 다시
+  빌드했다. 두 편집기 실행 파일의 PE32 ARMNT, Windows 8.1 대상 및 DPAPI
+  import를 확인했다. 새 `m5-credentials.exe`의 SHA-256은
+  `09aa787a876668961c27dc2826815f55ecde2b27fa0dcfe6f556f84fdf64257f`이다.
+- Linux에서는 Windows 전용 모듈이 노출되지 않는 검사 1건, net 5건, HTTP 4건이
+  통과했다. Windows Lua 경로의 바이너리 왕복, 다른 용도·잘린 데이터 거부, 빈 용도
+  입력 검사는 M5 실기 실행을 대기한다. [DPAPI 검증 코드](../../tests/rt/m5-smoke/dpapi.lua)
+- `developers.openai.com`의 두 공식 문서 경로를 다시 확인했다. 현재 Cloud
+  프록시는 여전히 HTTP 403으로 연결을 거부한다. 앱 등록, 브라우저 콜백,
+  토큰 갱신·철회, ChatGPT 플랜 추론은 등록 조건을 확인한 뒤 검증한다.

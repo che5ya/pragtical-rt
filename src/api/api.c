@@ -15,6 +15,10 @@ int luaopen_canvas(lua_State* L);
 int luaopen_tokenizer(lua_State *L);
 int luaopen_audio(lua_State *L);
 
+#ifdef _WIN32
+  int luaopen_dpapi(lua_State *L);
+#endif
+
 #ifdef PRAGTICAL_NET
   int luaopen_net(lua_State* L);
   #define LUA_NET { "net",  luaopen_net  },
@@ -65,6 +69,9 @@ static const luaL_Reg libs[] = {
   { "canvas",     luaopen_canvas     },
   { "tokenizer",  luaopen_tokenizer  },
   { "audio",      luaopen_audio      },
+#ifdef _WIN32
+  { "dpapi",      luaopen_dpapi      },
+#endif
   LUA_NET
   LUA_REPL
   LUA53_COMPATIBILITY

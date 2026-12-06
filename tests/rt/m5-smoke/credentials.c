@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 #define WIN32_LEAN_AND_MEAN
-#include <windows.h>
+#include "api/utils/win_dpapi.h"
 #include <bcrypt.h>
-#include <wincrypt.h>
 
 #include <stdbool.h>
 #include <stdio.h>
@@ -47,12 +46,6 @@ static bool pkce_challenge_matches(void) {
   return strcmp(encoded, expected) == 0;
 }
 
-static void release_blob(DATA_BLOB *blob) {
-  if (!blob->pbData) return;
-  SecureZeroMemory(blob->pbData, blob->cbData);
-  LocalFree(blob->pbData);
-}
-
 static bool dpapi_round_trip(DATA_BLOB *input) {
   BYTE domain[] = "Pragtical RT M5 DPAPI test";
   DATA_BLOB entropy = { sizeof(domain) - 1, domain };
@@ -60,21 +53,18 @@ static bool dpapi_round_trip(DATA_BLOB *input) {
   bool recovered = false;
   bool rejected = false;
 
-  // Omitting CRYPTPROTECT_LOCAL_MACHINE binds the blob to the current user.
-  if (CryptProtectData(input, NULL, &entropy, NULL, NULL, CRYPTPROTECT_UI_FORBIDDEN, &protected)) {
-    if (CryptUnprotectData(&protected, NULL, &entropy, NULL, NULL,
-                           CRYPTPROTECT_UI_FORBIDDEN, &restored)) {
+  if (win_dpapi_transform(true, input, &entropy, &protected) == ERROR_SUCCESS) {
+    if (win_dpapi_transform(false, &protected, &entropy, &restored) == ERROR_SUCCESS) {
       recovered = restored.cbData == input->cbData
         && memcmp(restored.pbData, input->pbData, input->cbData) == 0;
     }
     domain[0] ^= 1;
-    rejected = !CryptUnprotectData(&protected, NULL, &entropy, NULL, NULL,
-                                   CRYPTPROTECT_UI_FORBIDDEN, &wrong_context);
+    rejected = win_dpapi_transform(false, &protected, &entropy, &wrong_context) != ERROR_SUCCESS;
   }
 
-  release_blob(&wrong_context);
-  release_blob(&restored);
-  release_blob(&protected);
+  win_dpapi_release(&wrong_context);
+  win_dpapi_release(&restored);
+  win_dpapi_release(&protected);
   puts(recovered ? "PASS DPAPI current-user round trip" : "FAIL DPAPI current-user round trip");
   puts(rejected ? "PASS DPAPI wrong entropy rejected" : "FAIL DPAPI wrong entropy rejected");
   return recovered && rejected;

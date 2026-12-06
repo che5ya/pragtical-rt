@@ -3,8 +3,10 @@ local assistant = require "plugins.assistant"
 local command = require "core.command"
 local test = require "core.test"
 local Conversation = require "plugins.assistant.conversation"
+local http = require "core.http"
+local ModelDialog = require "plugins.assistant.ui.modeldialog"
 
-test.test("OpenAI probe uses a masked session key only for the official origin", function()
+local function set_test_key()
   local dialog = {
     text = {
       set_password_mode = function(_, enabled) test.ok(enabled) end,
@@ -20,10 +22,18 @@ test.test("OpenAI probe uses a masked session key only for the official origin",
   package.loaded["widget.inputdialog"] = original
   test.ok(executed)
 
-  local agent = assistant.get_agent("openai")()
-  test.is_nil(agent:get_headers().Authorization)
   dialog:on_save("sk-test-fixture")
   dialog:on_close()
+end
+
+test.after_each(function()
+  command.perform("rt-openai:clear-session-key")
+end)
+
+test.test("OpenAI probe uses a masked session key only for the official origin", function()
+  local agent = assistant.get_agent("openai")()
+  test.is_nil(agent:get_headers().Authorization)
+  set_test_key()
   agent:configure({ base_url = "https://example.test", tool_calling = true })
   test.equal(agent.base_url, "https://api.openai.com")
   test.not_ok(agent.capabilities.tool_calling)
@@ -38,11 +48,74 @@ end)
 
 test.test("GPT-4.1 conversation omits unsupported reasoning options", function()
   local agent = assistant.get_agent("openai")()
-  agent:configure({ model = "gpt-4.1", reasoning_effort = "low" })
+  agent.model = "gpt-4.1"
+  agent.reasoning_effort = "low"
+  agent:configure({})
   local conversation = Conversation(agent)
   conversation:add("user", "Hello from the RT test fixture", { autosave = false })
   local payload = agent:build_payload(conversation)
   test.equal(payload.model, "gpt-4.1")
   test.is_nil(payload.reasoning)
+  test.equal(#agent:reasoning_options(agent.model), 1)
   test.equal(payload.input[#payload.input].role, "user")
+end)
+
+test.test("OpenAI lists account models and applies only the chosen reasoning override", function()
+  local agent = assistant.get_agent("openai")()
+  agent:configure({ model = "gpt-4.1", reasoning_effort = "low" })
+  test.equal(agent.model, "")
+  set_test_key()
+  local backend = assistant.get_backend("http")()
+  local request, models, list_error
+  local original = http.get
+  http.get = function(url, _, options)
+    request = { url = url, authorization = options.headers.Authorization }
+    options.on_done(true, nil, {
+      data = {
+        { id = "gpt-future-test" }, { id = "gpt-future-test" },
+        { id = "text-embedding-fixture" }, { id = "omni-moderation-fixture" },
+        { id = "gpt-4.1" }, { id = "gpt-fixture-realtime" },
+      },
+    }, { status = 200 })
+  end
+  local ok, err = pcall(function()
+    backend:list_models(agent, function(success, problem, result)
+      list_error = not success and problem or nil
+      models = result
+    end)
+  end)
+  http.get = original
+  assert(ok, err)
+  test.is_nil(list_error)
+  test.equal(request.url, "https://api.openai.com/v1/models")
+  test.equal(request.authorization, "Bearer sk-test-fixture")
+  test.same(models, { "gpt-4.1", "gpt-future-test" })
+
+  local dialog = ModelDialog(models, nil, nil, function(model)
+    return agent:reasoning_options(model)
+  end)
+  dialog:select_model("gpt-future-test")
+  dialog:refresh_reasoning_options()
+  test.equal(dialog:get_selected_reasoning_effort(), "")
+  dialog:select_reasoning_effort("xhigh")
+  test.equal(dialog:get_selected_reasoning_effort(), "xhigh")
+  dialog:select_model("gpt-4.1")
+  dialog:refresh_reasoning_options()
+  test.equal(dialog:get_selected_reasoning_effort(), "")
+  dialog:on_close()
+
+  local send_error
+  backend:send(agent, Conversation(agent), function(success, problem)
+    if not success then send_error = problem end
+  end)
+  test.equal(send_error, "Choose an OpenAI model with Ctrl+M before sending a message.")
+
+  agent.model = models[2]
+  local conversation = Conversation(agent)
+  conversation:add("user", "Hello from RT", { autosave = false })
+  test.is_nil(agent:build_payload(conversation).reasoning)
+  agent.reasoning_effort = "xhigh"
+  local payload = agent:build_payload(conversation)
+  test.equal(payload.model, "gpt-future-test")
+  test.equal(payload.reasoning.effort, "xhigh")
 end)

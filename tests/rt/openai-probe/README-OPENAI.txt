@@ -23,10 +23,13 @@ does not provide this API key.
    into the masked field and click Use for this session. The key is kept in
    memory and is cleared when the editor exits. Do not enter it in chat or
    any persistent Settings field.
-2. Press Ctrl+Alt+A. In the OpenAI panel enter a small non-sensitive prompt,
+2. Press Ctrl+Alt+A and then Ctrl+M. Choose a model from the current API
+   account's model list. The list omits recognizable non-chat models. Leave
+   Reasoning on API default unless you know the chosen model accepts the
+   selected effort. The model and setting are saved for that conversation.
+3. In the OpenAI panel enter a small non-sensitive prompt,
    for example: Reply with a one-line greeting in Korean. Press Ctrl+Enter.
-3. Check whether a reply appears. Report only the result or error message.
+4. Check whether a reply appears. Report only the result or error message.
    The provider uses the OpenAI Responses API. This build tests conversation;
-   editor tool calls are disabled for this OpenAI profile. The profile leaves
-   reasoning settings to the service so it can also use GPT-4.1.
-4. Close the editor or use RT OpenAI: Clear Session Key for later requests.
+   editor tool calls are disabled for this OpenAI profile.
+5. Close the editor or use RT OpenAI: Clear Session Key for later requests.

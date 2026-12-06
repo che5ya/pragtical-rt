@@ -7,26 +7,108 @@ local config = require "core.config"
 local core = require "core"
 
 local openai = assert(assistant.get_agent("openai"))
+local HttpBackend = assert(assistant.get_backend("http"))
 local endpoint = "https://api.openai.com"
 local session_key
 
+local effort_levels = { "minimal", "low", "medium", "high", "xhigh", "max" }
+local valid_effort = {}
+for _, level in ipairs(effort_levels) do valid_effort[level] = true end
+
+local non_chat_prefixes = {
+  "text-embedding-", "omni-moderation-", "text-moderation-",
+  "whisper-", "tts-", "gpt-image-", "dall-e-", "sora-",
+  "babbage-", "davinci-", "text-search-",
+}
+
+local function is_chat_candidate(model)
+  for _, prefix in ipairs(non_chat_prefixes) do
+    if model:sub(1, #prefix) == prefix then return false end
+  end
+  return not (model:find("-embedding", 1, true)
+    or model:find("-moderation", 1, true)
+    or model:find("-audio", 1, true)
+    or model:find("-realtime", 1, true)
+    or model:find("-transcribe", 1, true)
+    or model:find("-tts", 1, true))
+end
+
+local function accepts_reasoning_override(model)
+  if not model or model == "" then return false end
+  local base = model:match("^ft:([^:]+):") or model
+  return not (base == "gpt-4" or base:match("^gpt%-4[.o%-]") or base:match("^gpt%-3%.5"))
+end
+
 assistant.register_agent("openai", function()
   local agent = openai()
-  local configure = agent.configure
+  local configure, parse_models = agent.configure, agent.parse_models_response
+  agent.model = ""
+  agent.reasoning_effort = ""
   function agent:configure(settings)
+    local model, effort = self.model, self.reasoning_effort
     configure(self, settings)
     self.base_url = endpoint
     self.capabilities.tool_calling = false
+    self.model, self.reasoning_effort = model, effort
     return self
   end
   function agent:get_api_key()
     if self.base_url == endpoint then return session_key end
   end
   function agent:configured_reasoning_effort()
-    -- The chat probe lets the service choose defaults, including on GPT-4.1.
-    return nil
+    if accepts_reasoning_override(self.model) and valid_effort[self.reasoning_effort] then
+      return self.reasoning_effort
+    end
+  end
+  function agent:reasoning_options(model)
+    local options = { { label = "API default", value = "" } }
+    if accepts_reasoning_override(model) then
+      for _, level in ipairs(effort_levels) do
+        options[#options + 1] = { label = level, value = level }
+      end
+    end
+    return options
+  end
+  function agent:parse_models_response(result)
+    local models, seen = {}, {}
+    for _, model in ipairs(parse_models(self, result)) do
+      if not seen[model] and is_chat_candidate(model) then
+        models[#models + 1] = model
+        seen[model] = true
+      end
+    end
+    return models
   end
   return agent
+end)
+
+assistant.register_backend("http", function()
+  local backend = HttpBackend()
+  local list_models, send = backend.list_models, backend.send
+  function backend:list_models(agent, callback)
+    if agent.name == "openai" and not agent:get_api_key() then
+      callback(false, "Set your OpenAI session key before listing models.")
+      return
+    end
+    return list_models(self, agent, callback)
+  end
+  function backend:send(agent, conversation, callback)
+    if agent.name == "openai" then
+      local err
+      if not agent:get_api_key() then
+        err = "Set your OpenAI session key before sending a message."
+      elseif not agent.model or agent.model == "" then
+        err = "Choose an OpenAI model with Ctrl+M before sending a message."
+      end
+      if err then
+        conversation:set_status("error", { autosave = false })
+        callback(false, err)
+        return
+      end
+    end
+    return send(self, agent, conversation, callback)
+  end
+  return backend
 end)
 
 local settings = config.plugins.assistant

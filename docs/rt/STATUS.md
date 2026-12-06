@@ -9,7 +9,8 @@
 | M2 SDL3·코어 | PASS-DEVICE | Surface RT 1에서 SDL surface 편집기, 프로젝트 트리, 두 탭, 한글 표시·입력, UTF-8 한글 파일명 저장과 다시 열기, 프로젝트 검색 확인. |
 | M3 Assistant UI·프로젝트 세션 | PASS-DEVICE (사용자 보고) | 사용자가 RT에서 오프라인 Assistant 검사 절차가 정상이라고 확인했다. Linux의 별도 프로세스 복원도 통과. |
 | M4 네트워크·OpenAI | PASS-DEVICE (통합 검증) | Surface RT에서 자동 검사 14건 통과, 실제 Responses 요청에서 승인한 두 fixture 수정과 응답 완료 확인. 스트리밍 중 입력 반응은 사용자 확인. |
-| M5–M9 계정 인증·추가 공급자·릴리스 | NOT-STARTED | 실제 기기, 공급자 권한, 인증·보안·성능 테스트를 각 게이트에서 판정한다. |
+| M5 공식 ChatGPT 로그인 | PASS-BUILD (인증 기반) / 등록 조건 확인 대기 | ARM32 난수·PKCE·DPAPI 검사 빌드 완료. Cloud의 네트워크 정책으로 공식 등록 문서 재확인이 막혔다. 앱 등록과 플랜 사용 권한은 미확인이다. |
+| M6–M9 추가 공급자·릴리스 | NOT-STARTED | 실제 기기, 공급자 권한, 인증·보안·성능 테스트를 각 게이트에서 판정한다. |
 
 ## M0 저장소 및 기준 확인
 
@@ -303,3 +304,22 @@ Cloud의 `33100` 서버에서 다운로드한 ZIP의 무결성과 내부 체크�
   `reviewed`로 바뀌었고, 나머지 593개 원본 파일은 일치했다. 이 실기 쓰기 검증은
   공개 fixture 두 개를 대상으로 했다. 일반 작업공간 편집과 후속 공급자·릴리스 검증은
   별도 범위다.
+
+## M5 공식 ChatGPT 로그인
+
+### 2026-12-06 공식 등록 조건 및 ARM32 자격증명 검사
+
+- [공식 등록 문서](https://developers.openai.com/siwc/token-sharing-open-source)와
+  [프리뷰 제한](https://developers.openai.com/siwc/token-sharing-open-source/preview-limitations)을
+  다시 요청했다. 현재 Cloud의 강제된 HTTP 허용 목록에 `developers.openai.com`이
+  없어 프록시 연결이 HTTP 403으로 거부됐다. 이 상태에서는 최신 앱 등록 자격,
+  사용 가능한 OAuth 흐름과 구독 사용 권한을 확정할 수 없다.
+- [ARM32 검사](../../tests/rt/m5-smoke/credentials.c)는 시스템 난수 두 번 생성,
+  RFC 7636의 PKCE S256 벡터, DPAPI의 현재 사용자 범위 암호화·복호화, 다른
+  선택적 엔트로피를 통한 복호화 거부를 검사한다. 합성 바이트만 사용하며 네트워크나
+  자격증명 파일을 사용하지 않는다.
+- [빌드 스크립트](../../scripts/rt/build-m5-smoke.sh)로 교차 컴파일하고 PE32 ARMNT,
+  NT 6.3 서브시스템, `bcrypt.dll`·`crypt32.dll` 시스템 호출을 확인했다. PKCE
+  벡터는 호스트 표준 라이브러리로 독립 대조했다. `m5-credentials.exe`의 SHA-256은
+  `c3b7c817c647c6102cac3c626ae119d36d497dcb00d1c588603b307d1e8d3960`이다.
+  난수와 DPAPI 호출의 실제 Windows RT 실행은 M5 통합 검증에 포함한다.

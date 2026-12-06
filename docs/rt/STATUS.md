@@ -8,7 +8,7 @@
 | M1 ARM32 ABI | PASS-DEVICE (Win32 smoke) | Surface RT 1 / Windows RT 8.1에서 콘솔 5개 검사와 GUI 한글 표시 확인. 콘솔·GUI 종료 코드 0. 편집기 전체 API와 TLS는 후속 검증. |
 | M2 SDL3·코어 | PASS-DEVICE | Surface RT 1에서 SDL surface 편집기, 프로젝트 트리, 두 탭, 한글 표시·입력, UTF-8 한글 파일명 저장과 다시 열기, 프로젝트 검색 확인. |
 | M3 Assistant UI·프로젝트 세션 | PASS-DEVICE (사용자 보고) | 사용자가 RT에서 오프라인 Assistant 검사 절차가 정상이라고 확인했다. Linux의 별도 프로세스 복원도 통과. |
-| M4 네트워크·OpenAI | PASS-DEVICE (HTTPS·모델 선택·첫 대화) / 읽기 재검증 대기 | RT에서 `gpt-5.6-luna` 한글 응답과 읽기 도구 호출을 확인했다. 도구 후속 요청의 HTTP 400은 호스트에서 수정·검증했다. 읽기 실기와 2파일 수정·diff·취소·오류 검증이 남았다. |
+| M4 네트워크·OpenAI | PASS-DEVICE (HTTPS·모델 선택·첫 대화·파일 읽기) | RT의 `gpt-5.6-luna`가 읽기 도구를 호출해 `sample.txt`의 마지막 줄을 반환했다. 읽기 거부와 2파일 수정·diff·취소·오류 실기 검증이 남았다. |
 | M5–M9 계정 인증·추가 공급자·릴리스 | NOT-STARTED | 실제 기기, 공급자 권한, 인증·보안·성능 테스트를 각 게이트에서 판정한다. |
 
 ## M0 저장소 및 기준 확인
@@ -252,4 +252,12 @@ Cloud의 `33100` 서버에서 다운로드한 ZIP의 무결성과 내부 체크�
   새 설치용 `pragtical-rt-m4-project-read-r2.zip`의 SHA-256은
   `b4078ccf5af6bd6e9e5eb53831648722b90c4d286e98eaabb5d6f2dd45460af1`이다.
   Cloud 내부 포트 `33100`으로 내려받아 ZIP 및 내부 체크섬을 검증했다.
-  Surface RT에서 새 세션의 `Allow` 응답과 별도 세션의 `Deny` 활동을 재검증한다.
+
+### 2026-12-06 Surface RT에서 파일 읽기 통과
+
+- 핫픽스 `e72c399a` 적용 후, 사용자 화면에서 Windows RT 8.1의 `smoke-project`
+  세션이 `OpenAI / gpt-5.6-luna`의 `read_rt_smoke_sample` 호출을 표시했다.
+  Assistant가 `sample.txt`의 마지막 줄인 `RT_SMOKE_FIND`를 답하고 `Idle`로
+  돌아왔다. 읽기 도구 호출 및 결과 전달의 정상 흐름을 실기에서 확인했다.
+- 별도 대화의 `Deny` 활동은 호스트에서 확인했으며 실기 결과는 대기 중이다.
+  승인된 2파일 수정, diff 일치, 취소·오류는 M4의 후속 실기 항목이다.

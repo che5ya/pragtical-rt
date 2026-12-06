@@ -1,0 +1,39 @@
+diff --git a/src/Windows/Win32/Networking/WinSock/mod.rs b/src/Windows/Win32/Networking/WinSock/mod.rs
+--- a/src/Windows/Win32/Networking/WinSock/mod.rs
++++ b/src/Windows/Win32/Networking/WinSock/mod.rs
+@@ -3814,7 +3814,7 @@
+ #[repr(C)]
+-#[cfg(target_arch = "x86")]
++#[cfg(any(target_arch = "x86", target_arch = "arm"))]
+ #[derive(Clone, Copy)]
+ pub struct SERVENT {
+     pub s_name: windows_sys::core::PSTR,
+     pub s_aliases: *mut *mut i8,
+     pub s_port: i16,
+@@ -3820,7 +3820,7 @@
+     pub s_port: i16,
+     pub s_proto: windows_sys::core::PSTR,
+ }
+-#[cfg(target_arch = "x86")]
++#[cfg(any(target_arch = "x86", target_arch = "arm"))]
+ impl Default for SERVENT {
+     fn default() -> Self {
+         unsafe { core::mem::zeroed() }
+@@ -5178,7 +5178,7 @@
+ #[repr(C)]
+-#[cfg(target_arch = "x86")]
++#[cfg(any(target_arch = "x86", target_arch = "arm"))]
+ #[derive(Clone, Copy)]
+ pub struct WSADATA {
+     pub wVersion: u16,
+     pub wHighVersion: u16,
+     pub szDescription: [i8; 257],
+@@ -5187,7 +5187,7 @@
+     pub iMaxUdpDg: u16,
+     pub lpVendorInfo: windows_sys::core::PSTR,
+ }
+-#[cfg(target_arch = "x86")]
++#[cfg(any(target_arch = "x86", target_arch = "arm"))]
+ impl Default for WSADATA {
+     fn default() -> Self {
+         unsafe { core::mem::zeroed() }

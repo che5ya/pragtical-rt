@@ -180,3 +180,29 @@ PRAGTICAL_RT_STAGE_M6=1 "$PROJECT/scripts/rt/package-editor-smoke.sh" "$toolchai
 복원을 한 보고서에 기록한다. 호스트 검증에는 네트워크를 켠 Lua 5.4 빌드와
 고정 Assistant 설치본을 사용한다. 패키지의 `evidence/m6` 테스트와
 `tests/rt/m6-smoke/ui-fixture.lua`를 각각 실행한다.
+
+## M7 Codex ARM32 준비와 호스트 작업 검사
+
+[sources.lock.json](sources.lock.json)의 Codex 소스와 Linux 배포본을 사용한다.
+아래 호스트 검사는 임시 프로젝트와 루프백 모의 모델을 만든다. 실제 Codex
+app-server가 파일을 읽고, 두 변경을 승인 과정 뒤 적용하고, 테스트 프로그램을
+실행했는지 도구 출력과 디스크 내용으로 확인한다.
+
+```sh
+python3 tests/rt/m7-smoke/host_app_server.py /path/to/official/linux/codex
+```
+
+ARM32 런타임 검사에는 호스트용 Rust 1.99.1 설치 디렉터리와 `rust-src` 구성
+요소가 필요하다. 스크립트는 설치본의 임시 복사본에서 Rust 표준 라이브러리를
+다시 빌드하고, 시스템 RNG를 `BCryptGenRandom`으로 연결한다. 이후 기존
+LLVM-MinGW와 C 시작 코드로 NT 6.3용 ARMNT 콘솔 프로그램을 만들고 PE 정적
+import를 검사한다.
+
+```sh
+scripts/rt/build-m7-rust-smoke.sh "$toolchain" "$rust_toolchain" build-rt-smoke/m7
+```
+
+`m7-rust-smoke.exe`는 Rust 스레드, 난수 사용, 자식 프로세스와 stdout 파이프의
+기반을 검사한다. M7 기능 합격은 실제 Surface RT에서 Codex app-server가
+지정한 로컬 프로젝트의 소스를 읽고, 승인받은 변경을 적용하고, 프로젝트
+테스트를 실행할 때 판정한다.

@@ -46,6 +46,15 @@
       "url": "https://registry.npmjs.org/@cursor/sdk/-/sdk-1.5.5.tgz",
       "sha256": "a9d041aef6fd154c2ec1f9c58334767db323823838c6f881db28b8c8db302b95",
       "usage": "v1 API contract reference only"
+    },
+    "codex": {
+      "repository": "https://github.com/openai/codex.git",
+      "tag": "rust-v0.174.0",
+      "commit": "2d42293d1d32079068f1e4ed8aa70fdbf146ec01",
+      "rust_version": "1.99.1",
+      "host_archive": "https://github.com/openai/codex/releases/download/rust-v0.174.0/codex-x86_64-unknown-linux-musl.tar.gz",
+      "host_archive_sha256": "f724403204e9c42ce4d4f7d4a3de15b1d7aadb267cd0dd86e1f8d6e6da54aca1",
+      "usage": "M7 source port and Linux app-server contract test"
     }
   },
   "wraps": {

@@ -11,7 +11,7 @@
 | M4 네트워크·OpenAI | PASS-DEVICE (통합 검증) | Surface RT에서 자동 검사 14건 통과, 실제 Responses 요청에서 승인한 두 fixture 수정과 응답 완료 확인. 스트리밍 중 입력 반응은 사용자 확인. |
 | M5 공식 ChatGPT 로그인 | PASS-DEVICE (로그인·동의·첫 응답·로그아웃) / 실제 토큰 갱신 대기 | Surface RT의 자동 검사 14건 통과. 실제 ChatGPT 플랜 권한과 스트리밍 완료, 로그아웃을 확인했다. 토큰 갱신은 호스트 모의 공급자로 검증했다. |
 | M6 Cursor Cloud Agents | ACCEPTED (첫 작업·결과 조회) | Surface RT의 실제 저장소 작업과 한국어 응답을 사용자가 수용했다. |
-| M7 Codex 에이전트 | DEFERRED (공식 경로 1차 검토) | ChatGPT 플랜과 연결할 수 있는 Codex app-server의 공식 Windows 배포에서 ARM32 지원을 확인하지 못했다. |
+| M7 Codex 에이전트 | IN-PROGRESS (호스트 작업 검증·ARM32 포팅) | 실제 Codex의 파일 읽기·승인 후 두 파일 수정·테스트 실행은 Linux에서 통과했다. ARM32 app-server 전체 빌드는 Windows 바인딩에서 막혔다. |
 | M8 성능·실사용 안정화 | IN-PROGRESS (호스트 회귀 기준) | 문서·검색·유니코드 회귀 검사 117건 통과. Surface RT 측정과 장시간 검증 대기. |
 | M9 배포·릴리스 | NOT-STARTED | 배포 문서, 아티팩트, 실기 결과 및 알려진 제한을 정리한다. |
 
@@ -428,9 +428,32 @@ Cloud의 `33100` 서버에서 다운로드한 ZIP의 무결성과 내부 체크�
   x64와 ARM64였다. Surface RT용 ARM32 실행은 검증되지 않았다.
   [Codex 릴리스](https://github.com/openai/codex/releases/tag/rust-v0.174.0)
 - OpenAI가 호스팅하는 Agents API는 개발자 API 키와 프로젝트 권한으로 세션 및
-  샌드박스 작업을 제공한다. M5에서 확인한 ChatGPT 플랜 권한과 별도로 검증해야
-  한다. 현재 사용 흐름을 우선해 M8의 회귀 검증부터 진행한다.
+  샌드박스 작업을 제공한다. M5에서 확인한 ChatGPT 플랜 권한과 별도로 검증해야 한다.
   [Agents API 시작하기](https://developers.openai.com/api/docs/guides/agents-api/quickstart)
+
+### 2026-12-06 로컬 프로젝트 작업 검증과 네이티브 포팅 재개
+
+- 사용자는 실제 Codex가 Surface RT의 지정 폴더에서 파일을 읽고, 승인 후 프로그램을
+  수정하며, 테스트까지 실행하도록 M7을 재개했다. 합격 증거는 ARM32 app-server,
+  실제 계정으로 내린 작업 지시, 승인과 최종 diff, 실제 테스트 종료 결과다.
+- Codex `rust-v0.174.0`의 소스와 공식 Linux 실행 파일을 고정했다. 실제 app-server
+  프로세스를 루프백 모의 모델에 연결했다. Codex가 생성된 값을 로컬 파일에서 읽고,
+  승인 전에는 파일을 보존하며, 승인 후 두 파일을 변경하고 테스트 명령의 성공
+  출력을 모델에 전달했다. 임시 프로젝트 바깥의 확인 파일은 그대로였다.
+  [호스트 검사](../../tests/rt/m7-smoke/host_app_server.py)
+- Rust 1.99.1에서 `thumbv7a-pc-windows-msvc` 표준 라이브러리를 소스에서 빌드하고,
+  LLVM-MinGW의 CRT로 `m7-rust-smoke.exe`를 링크했다. PE32 ARMNT, NT 6.3 콘솔,
+  `BCryptGenRandom` import를 확인했다. 이 ARM32 프로그램의 스레드와 자식 프로세스
+  실행은 실기에서 확인해야 한다. 빌드한 EXE의 SHA-256은
+  `5ccfbdf122448657ff99604de3886a57f9e284ea55af9936df2e94a373452492`다.
+  [런타임 검사 빌드](BUILD.md#m7-codex-arm32-준비와-호스트-작업-검사)
+- 원본 Cargo 체크아웃은 Chromium V8 서브모듈을 받는 도중 Cloud 프록시에서 403을
+  받았다. 일치하는 V8 커밋의 소스만 가져온 별도 작업 트리에서 app-server의 ARM32
+  타입 검사를 진행했다. `windows-sys 0.61.2`가 ARM32에서 `WSADATA`와 `SERVENT`를
+  선언하도록 패치하고, LLVM-MinGW의 ARM32 헤더와 Rust의 크기·오프셋이 일치함을
+  확인했다. 전체 app-server는 `PACKAGE_ID`, `MEMORY_BASIC_INFORMATION`,
+  shell 및 최신 Windows 모듈 바인딩 등에서 33개 타입 오류가 남아 있다.
+  로그는 `/workspace/scratch/pragtical-rt-m7/app-server-arm-check-winsock.log`다.
 
 ## M8 성능·실사용 안정화
 

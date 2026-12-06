@@ -28,14 +28,27 @@ validation="$probe/m4-validation"
 mkdir -p "$stage/user/plugins/rt_m4_validation" "$stage/evidence/m4"
 cp "$validation/edit.lua" "$stage/user/plugins/rt_m4_validation/"
 cp "$validation/checks.lua" "$probe/session-key.lua" "$probe/openai-tls.lua" "$stage/evidence/m4/"
-cp "$validation/README-M4.txt" "$stage/"
-sed 's/$/\r/' "$validation/Run-M4-Validation.cmd" > "$stage/Run-M4-Validation.cmd"
+if [[ ${PRAGTICAL_RT_STAGE_M6:-0} != 1 ]]; then
+  cp "$validation/README-M4.txt" "$stage/"
+  sed 's/$/\r/' "$validation/Run-M4-Validation.cmd" > "$stage/Run-M4-Validation.cmd"
+fi
 printf 'Fixture A\nstate: pending\n' > "$stage/smoke-project/m4-a.txt"
 printf 'Fixture B\nstate: pending\n' > "$stage/smoke-project/m4-b.txt"
-if [[ ${PRAGTICAL_RT_STAGE_M5:-0} == 1 ]]; then
-  m5="$repo/tests/rt/m5-smoke"
-  mkdir -p "$stage/evidence/m5"
+m5="$repo/tests/rt/m5-smoke"
+if [[ ${PRAGTICAL_RT_STAGE_M5:-0} == 1 || ${PRAGTICAL_RT_STAGE_M6:-0} == 1 ]]; then
   cp "$m5/rt_chatgpt_plan.lua" "$stage/user/plugins/"
+fi
+if [[ ${PRAGTICAL_RT_STAGE_M6:-0} == 1 ]]; then
+  m6="$repo/tests/rt/m6-smoke"
+  mkdir -p "$stage/evidence/m6"
+  cp "$repo/data/core/"{cursor_cloud,cursor_jobs}.lua "$stage/data/core/"
+  cp "$m6/rt_cursor_cloud.lua" "$stage/user/plugins/"
+  cp "$m6/contract.lua" "$m5/dpapi.lua" "$stage/evidence/m6/"
+  cp "$m6/README-M6.txt" "$stage/"
+  sed 's/$/\r/' "$m6/Run-M6-Validation.cmd" > "$stage/Run-M6-Validation.cmd"
+  printf 'Provider: Cursor Cloud Agents v1 preview, explicit approval, in-memory key, DPAPI job IDs\n' >> "$stage/evidence/ASSISTANT-INFO.txt"
+elif [[ ${PRAGTICAL_RT_STAGE_M5:-0} == 1 ]]; then
+  mkdir -p "$stage/evidence/m5"
   cp "$m5/auth_crypto.lua" "$m5/chatgpt_oauth.lua" "$m5/dpapi.lua" "$stage/evidence/m5/"
   cp "$m5/README-M5.txt" "$stage/"
   sed 's/$/\r/' "$m5/Run-M5-Validation.cmd" > "$stage/Run-M5-Validation.cmd"

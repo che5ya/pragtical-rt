@@ -163,3 +163,20 @@ cp agent.lua "$stage/user/plugins/assistant/agent.lua"
 cp mcp/init.lua "$stage/user/plugins/assistant/mcp/init.lua"
 SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy tini -s -- "$stage/pragtical" test tests/mcp.lua
 ```
+
+## M6 Cursor Cloud Agents 검증 ZIP
+
+M5에서 검증한 네트워크·DPAPI 포함 ARM32 빌드, 고정 Assistant 소스 및 같은
+CA 번들을 사용한다. 패키징 단계에서 Cursor Cloud v1 모듈과 Assistant 메뉴,
+검증 스크립트를 넣는다.
+
+```sh
+PRAGTICAL_RT_STAGE_M6=1 "$PROJECT/scripts/rt/package-editor-smoke.sh" "$toolchain" build-rt \
+  "$PROJECT/build-rt-smoke/pragtical-rt-m6-validation.zip" \
+  "$baseline/pragtical-assistant" "$ca_deb"
+```
+
+[M6 실기 절차](../../tests/rt/m6-smoke/README-M6.txt)에서 원격 작업 및 재실행 후
+복원을 한 보고서에 기록한다. 호스트 검증에는 네트워크를 켠 Lua 5.4 빌드와
+고정 Assistant 설치본을 사용한다. 패키지의 `evidence/m6` 테스트와
+`tests/rt/m6-smoke/ui-fixture.lua`를 각각 실행한다.

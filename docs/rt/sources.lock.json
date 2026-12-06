@@ -39,6 +39,13 @@
       "commit": "c4ec353675e84329c383f3d3f68e5d253ae73a39",
       "license": "MIT",
       "usage": "reference only"
+    },
+    "cursor_cloud_v1": {
+      "package": "@cursor/sdk",
+      "version": "1.5.5",
+      "url": "https://registry.npmjs.org/@cursor/sdk/-/sdk-1.5.5.tgz",
+      "sha256": "a9d041aef6fd154c2ec1f9c58334767db323823838c6f881db28b8c8db302b95",
+      "usage": "v1 API contract reference only"
     }
   },
   "wraps": {

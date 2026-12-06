@@ -10,7 +10,8 @@
 | M3 Assistant UI·프로젝트 세션 | PASS-DEVICE (사용자 보고) | 사용자가 RT에서 오프라인 Assistant 검사 절차가 정상이라고 확인했다. Linux의 별도 프로세스 복원도 통과. |
 | M4 네트워크·OpenAI | PASS-DEVICE (통합 검증) | Surface RT에서 자동 검사 14건 통과, 실제 Responses 요청에서 승인한 두 fixture 수정과 응답 완료 확인. 스트리밍 중 입력 반응은 사용자 확인. |
 | M5 공식 ChatGPT 로그인 | PASS-DEVICE (로그인·동의·첫 응답·로그아웃) / 실제 토큰 갱신 대기 | Surface RT의 자동 검사 14건 통과. 실제 ChatGPT 플랜 권한과 스트리밍 완료, 로그아웃을 확인했다. 토큰 갱신은 호스트 모의 공급자로 검증했다. |
-| M6–M9 추가 공급자·릴리스 | NOT-STARTED | 실제 기기, 공급자 권한, 인증·보안·성능 테스트를 각 게이트에서 판정한다. |
+| M6 Cursor Cloud Agents | PASS-HOST (미리보기) / 실기 대기 | 작업 생성·폴링·결과 검토·후속 요청·취소를 모의 API로 검증했다. ARM32 ZIP과 한 번의 실기 검증 절차를 준비했다. |
+| M7–M9 Codex·IDE 안정화·릴리스 | NOT-STARTED | 실제 기기, 공급자 권한, 인증·보안·성능 테스트를 각 게이트에서 판정한다. |
 
 ## M0 저장소 및 기준 확인
 
@@ -373,3 +374,32 @@ Cloud의 `33100` 서버에서 다운로드한 ZIP의 무결성과 내부 체크�
 - 실제 실행 보고서에 로그인 검증, ChatGPT 플랜 권한 부여, 스트리밍 응답 완료,
   로그아웃 성공이 기록됐다. 실제 토큰 만료 후 갱신과 재실행 후 계정 전환은
   이 실기 절차의 범위를 벗어나며, 갱신은 이전 호스트 모의 시험에서 확인했다.
+
+## M6 Cursor Cloud Agents
+
+### 2026-12-06 ARM32 연동 미리보기
+
+- Cursor의 공식 SDK에서 `api.cursor.com`의 Bearer 인증, `/v1/me`, 작업 생성·
+  목록, 에이전트와 실행 조회, 후속 요청 및 실행 취소의 요청·응답 구조를 대조했다.
+  버전과 출처는 [sources.lock.json](sources.lock.json)에 고정했다. Cloud 프록시가
+  공식 문서와 API에 연결을 거부해, 기존 Cursor Pro 계정의 API 키 발급·실행 권한과
+  과금 정책은 확인 대기다. [Cursor SDK 1.5.5](https://www.npmjs.com/package/@cursor/sdk/v/1.5.5)
+- Assistant 메뉴에 Cursor Cloud Workspace를 추가했다. GitHub 저장소, 시작 ref,
+  프롬프트를 사용자가 확인하고 승인하면 원격 작업을 만든다. 생성 요청에서 현재
+  브랜치 수정과 PR 자동 생성을 끈다. 후속 요청과 취소에도 별도 승인이 필요하다.
+  결과 탭은 요약과 같은 저장소의 브랜치·PR을 표시한다. 로컬 변경 반영은 RT용 Git
+  검증 후 별도로 진행한다.
+- API 키는 편집기 메모리에만 보관한다. DPAPI로 보호한 로컬 기록에는 작업 좌표와
+  요청 ID를 저장한다. 다시 실행하여 키를 입력하면 기존 작업을 조회할 수 있다.
+  활성 작업은 5초 간격으로 조회하며 서버의 `Retry-After`와 오류 백오프를 적용한다.
+  응답을 잃은 쓰기 요청은 재전송하지 않고 읽기 요청으로 확인한다.
+- Linux Lua 5.4에서 자동 검사 8건, 실제 Assistant 메뉴·위젯과 모의 API를 연결한
+  통합 검사 1건, net·HTTP·WebSocket 회귀 검사 13건을 통과했다. 실기에서
+  확인할 항목은 사용자 계정 API 인증, 테스트 저장소의 작업과 변경 결과, 같은 실행
+  절차에서 편집기를 다시 열었을 때의 복원이다. 시간이 허용되면 후속 요청과 취소도
+  같은 보고서에 포함한다. [M6 실기 검증 절차](../../tests/rt/m6-smoke/README-M6.txt)
+- 실기에서 검증한 M5 네이티브 바이너리에 M6 Lua 모듈을 넣었다. 포트 `33100`에서
+  받은 `pragtical-rt-m6-validation.zip` 사본에서 PE32 ARMNT, Windows 6.3을
+  대상으로 한 GUI·콘솔, DPAPI import, 검증 배치 `Run-M6-Validation.cmd`와
+  내부 SHA-256을 확인했다. ZIP SHA-256은
+  `14981083e4011de6f78de64c0ffd049dec32c5028d98441578bb2214d958456c`이다.

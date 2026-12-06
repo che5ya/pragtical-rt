@@ -8,7 +8,7 @@
 | M1 ARM32 ABI | PASS-DEVICE (Win32 smoke) | Surface RT 1 / Windows RT 8.1에서 콘솔 5개 검사와 GUI 한글 표시 확인. 콘솔·GUI 종료 코드 0. 편집기 전체 API와 TLS는 후속 검증. |
 | M2 SDL3·코어 | PASS-DEVICE | Surface RT 1에서 SDL surface 편집기, 프로젝트 트리, 두 탭, 한글 표시·입력, UTF-8 한글 파일명 저장과 다시 열기, 프로젝트 검색 확인. |
 | M3 Assistant UI·프로젝트 세션 | PASS-DEVICE (사용자 보고) | 사용자가 RT에서 오프라인 Assistant 검사 절차가 정상이라고 확인했다. Linux의 별도 프로세스 복원도 통과. |
-| M4 네트워크·OpenAI | PASS-DEVICE (HTTPS·모델 선택·첫 대화) / 읽기 PASS-HOST | RT에서 `gpt-5.6-luna` 한글 응답 확인. 공개 테스트 파일 읽기의 승인·거부는 호스트에서 통과했다. 읽기 실기와 2파일 수정·diff·취소·오류 검증이 남았다. |
+| M4 네트워크·OpenAI | PASS-DEVICE (HTTPS·모델 선택·첫 대화) / 읽기 재검증 대기 | RT에서 `gpt-5.6-luna` 한글 응답과 읽기 도구 호출을 확인했다. 도구 후속 요청의 HTTP 400은 호스트에서 수정·검증했다. 읽기 실기와 2파일 수정·diff·취소·오류 검증이 남았다. |
 | M5–M9 계정 인증·추가 공급자·릴리스 | NOT-STARTED | 실제 기기, 공급자 권한, 인증·보안·성능 테스트를 각 게이트에서 판정한다. |
 
 ## M0 저장소 및 기준 확인
@@ -232,3 +232,24 @@ Cloud의 `33100` 서버에서 다운로드한 ZIP의 무결성과 내부 체크�
   SHA-256은 `42fdb4e2ca69bcb0f79b812b055ced7e76d6ae3630b9c191c2f4b51e95f29e68`이다.
   [실기 절차](../../tests/rt/openai-probe/README-OPENAI.txt)에 따라 `Allow`의
   `RT_SMOKE_FIND` 응답과 새 세션에서의 `Deny` 기록을 확인한다.
+
+### 2026-12-06 OpenAI 도구 후속 요청 수정
+
+- 사용자가 첨부한 `pragtical_result.txt`에서 실기의 `Calling read_rt_smoke_sample`과
+  HTTP 400을 확인했다. OpenAI가 `function_call`에 대응하는 `reasoning` 항목을
+  요구했다. 이 로그에서 승인·거부 최종 결과는 확인되지 않았다.
+- RT OpenAI 프로필은 `reasoning.encrypted_content`를 요청하고, 완료한 추론 항목을
+  대화 메모리에 보관한다. 후속 Responses 요청에서 추론 항목을 대응하는
+  `function_call` 앞에 넣고 `function_call_output`의 호출 ID를 유지한다.
+  세션을 다시 열면 화면의 대화 기록은 복원되고, 메모리의 추론 항목이 사라진 이전
+  도구 호출·결과 쌍은 API 재전송에서 제외된다.
+- 모의 Responses 테스트 6건 통과. 승인과 거부 양쪽에서 추론·호출·결과 순서 및
+  호출 ID를 확인했다. 완료 이벤트의 암호화된 추론 값이 대화 기록에 쓰이지 않고,
+  복원된 세션의 요청에 오래된 호출이 들어가지 않는 것도 확인했다. 로그는
+  `/workspace/scratch/pragtical-rt-m4-reasoning-continuation.log`.
+- 기존 설치용 `pragtical-rt-m4-project-read-hotfix.zip`의 SHA-256은
+  `059b8682d819e8058913cd91a015ac1947b3226a38ac7de439e06d16cd18204a`이다.
+  새 설치용 `pragtical-rt-m4-project-read-r2.zip`의 SHA-256은
+  `b4078ccf5af6bd6e9e5eb53831648722b90c4d286e98eaabb5d6f2dd45460af1`이다.
+  Cloud 내부 포트 `33100`으로 내려받아 ZIP 및 내부 체크섬을 검증했다.
+  Surface RT에서 새 세션의 `Allow` 응답과 별도 세션의 `Deny` 활동을 재검증한다.

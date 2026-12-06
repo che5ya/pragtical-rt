@@ -52,3 +52,7 @@ The probe only exposes one read tool in the bundled smoke-project. The tool
 checks the file against the original fixture bytes before returning them.
 It requires approval for each call and is unavailable in Autopilot.
 File edits and command execution are disabled for this OpenAI profile.
+When OpenAI returns a reasoning item with a tool call, the probe sends that
+item alongside the call and its result. The encrypted reasoning context
+is kept in memory for the open session. Reopened sessions retain the visible
+transcript and omit tool-call pairs whose provider context expired.

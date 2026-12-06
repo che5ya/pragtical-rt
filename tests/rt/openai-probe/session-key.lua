@@ -179,7 +179,7 @@ test.test("Smoke read rejects other tools, paths, and arguments", function()
   test.not_ok(agent:execute_tool({ name = "exec_command", arguments = {} }))
 end)
 
-test.test("OpenAI smoke read awaits approval and sends the matching tool result", function()
+test.test("OpenAI smoke read continues with reasoning, the call and the approved or denied result", function()
   set_test_key()
   local agent = assistant.get_agent("openai")():configure({})
   agent.model = "gpt-5.6-luna"
@@ -196,28 +196,39 @@ test.test("OpenAI smoke read awaits approval and sends the matching tool result"
       local backend = assistant.get_backend("http")()
       local conversation = Conversation(agent, smoke_project)
       conversation:add("user", "Use the smoke tool to read sample.txt.", { autosave = false })
-      local bodies, approval, reply = {}
+      local bodies, approval, reply, wire = {}
       http.request = function(method, url, options)
         test.equal(method, "POST")
         test.equal(url, "https://api.openai.com/v1/responses")
+        wire = options.body
         table.insert(bodies, json.decode(options.body))
         options.on_header({ status = 200 })
         local function event(data)
           options.on_chunk("data: " .. json.encode(data) .. "\r\n\r\n")
         end
         if #bodies == 1 then
+          local reasoning = { type = "reasoning", id = "rs_rt" }
+          local call = {
+            type = "function_call", id = "fc_rt", call_id = "call_rt",
+            name = smoke_tool, arguments = '{"path":"sample.txt"}',
+          }
           event({
-            type = "response.output_item.added", output_index = 0,
+            type = "response.output_item.done", output_index = 0,
+            item = { type = "reasoning", id = "rs_rt", encrypted_content = "opaque-fixture" },
+          })
+          event({
+            type = "response.output_item.added", output_index = 1,
             item = { type = "function_call", id = "fc_rt", call_id = "call_rt", name = smoke_tool, arguments = "" },
           })
           event({
-            type = "response.function_call_arguments.done", output_index = 0,
+            type = "response.function_call_arguments.done", output_index = 1,
             item_id = "fc_rt", arguments = '{"path":"sample.txt"}',
           })
+          event({ type = "response.completed", response = { status = "completed", output = { reasoning, call } } })
         else
           event({ type = "response.output_text.delta", delta = "Test reply" })
+          event({ type = "response.completed", response = { status = "completed" } })
         end
-        event({ type = "response.completed", response = { status = "completed" } })
         options.on_done(true, nil, nil, { status = 200 })
       end
       backend:send(agent, conversation, function(success, failure, text, meta)
@@ -228,6 +239,7 @@ test.test("OpenAI smoke read awaits approval and sends the matching tool result"
       test.equal(#bodies, 1)
       test.equal(#bodies[1].tools, 1)
       test.equal(bodies[1].tools[1].name, smoke_tool)
+      test.same(bodies[1].include, { "reasoning.encrypted_content" })
       test.not_nil(approval)
       test.equal(approval.call.arguments.path, "sample.txt")
       test.equal(#approval.options, 2)
@@ -235,7 +247,15 @@ test.test("OpenAI smoke read awaits approval and sends the matching tool result"
         assert(success, failure)
       end)
       test.equal(#bodies, 2)
-      local output = bodies[2].input[#bodies[2].input]
+      local input = bodies[2].input
+      local reasoning, call, output = input[#input - 2], input[#input - 1], input[#input]
+      test.equal(reasoning.type, "reasoning")
+      test.equal(reasoning.id, "rs_rt")
+      test.equal(reasoning.encrypted_content, "opaque-fixture")
+      test.contains(wire, '"summary":[]')
+      test.equal(call.type, "function_call")
+      test.equal(call.id, "fc_rt")
+      test.equal(call.call_id, "call_rt")
       test.equal(output.type, "function_call_output")
       test.equal(output.call_id, "call_rt")
       if decision == "allow" then
@@ -244,6 +264,13 @@ test.test("OpenAI smoke read awaits approval and sends the matching tool result"
         test.not_ok(output.output:find("RT_SMOKE_FIND", 1, true))
       end
       test.equal(reply, "Test reply")
+      test.not_ok(json.encode(conversation.messages):find("opaque-fixture", 1, true))
+      local restored = Conversation(agent, smoke_project)
+      restored.messages = conversation.messages
+      local restored_input = agent:build_payload(restored).input
+      for _, item in ipairs(restored_input) do
+        test.not_ok(item.type == "reasoning" or item.type == "function_call" or item.type == "function_call_output")
+      end
     end
   end)
   http.request = original_request

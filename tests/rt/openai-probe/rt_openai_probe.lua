@@ -6,6 +6,8 @@ local command = require "core.command"
 local common = require "core.common"
 local config = require "core.config"
 local core = require "core"
+local json = require "core.json"
+local jsonutil = require "plugins.assistant.jsonutil"
 local permission = require "plugins.assistant.permission"
 local tool_context = require "plugins.assistant.tool_context"
 
@@ -17,6 +19,7 @@ local smoke_tool = "read_rt_smoke_sample"
 local smoke_filename = "sample.txt"
 local smoke_contents = "Pragtical RT editor smoke fixture\n한글 표시와 입력을 확인합니다.\nRT_SMOKE_FIND\n"
 local session_key
+local tool_contexts = setmetatable({}, { __mode = "k" })
 
 local effort_levels = { "minimal", "low", "medium", "high", "xhigh", "max" }
 local valid_effort = {}
@@ -49,6 +52,10 @@ end
 assistant.register_agent("openai", function()
   local agent = openai()
   local configure, parse_models = agent.configure, agent.parse_models_response
+  local parse_stream_event, parse_tool_calls = agent.parse_stream_event, agent.parse_tool_calls
+  local build_payload = agent.build_payload
+  local current_tool_context
+  local completed_reasoning = {}
   agent.model = ""
   agent.reasoning_effort = ""
   function agent:configure(settings)
@@ -107,13 +114,76 @@ assistant.register_agent("openai", function()
     end
   end
   -- Sampling controls are not supported across the selectable Responses models.
-  for _, name in ipairs({ "build_payload", "build_compact_payload", "build_title_payload" }) do
+  for _, name in ipairs({ "build_compact_payload", "build_title_payload" }) do
     local build = agent[name]
     agent[name] = function(self, ...)
       local payload = build(self, ...)
       payload.temperature, payload.top_p = nil, nil
       return payload
     end
+  end
+  function agent:build_payload(conversation)
+    local payload = build_payload(self, conversation)
+    payload.temperature, payload.top_p = nil, nil
+    local context = tool_contexts[conversation] or {}
+    tool_contexts[conversation] = context
+    current_tool_context, completed_reasoning = context, {}
+    if payload.tools then payload.include = { "reasoning.encrypted_content" } end
+
+    local input, call_ids = {}, {}
+    for _, item in ipairs(payload.input) do
+      if item.type == "function_call" then
+        local reasoning = context[item.call_id]
+        -- A reopened session may contain calls whose in-memory context has expired.
+        if reasoning then
+          for _, reasoning_item in ipairs(reasoning) do
+            table.insert(input, reasoning_item)
+          end
+          call_ids[item.call_id] = true
+          table.insert(input, item)
+        end
+      elseif item.type ~= "function_call_output" or call_ids[item.call_id] then
+        table.insert(input, item)
+      end
+    end
+    payload.input = input
+    return payload
+  end
+
+  local function remember_tool_context(response)
+    if not current_tool_context or type(response) ~= "table" or type(response.output) ~= "table" then return end
+    local reasoning = {}
+    for _, item in ipairs(response.output) do
+      if type(item) == "table" and item.type == "reasoning" and type(item.id) == "string" then
+        table.insert(reasoning, {
+          type = "reasoning",
+          id = item.id,
+          summary = jsonutil.empty_array,
+          encrypted_content = completed_reasoning[item.id] or item.encrypted_content,
+        })
+      elseif type(item) == "table" and item.type == "function_call" and type(item.call_id) == "string" then
+        current_tool_context[item.call_id] = reasoning
+        reasoning = {}
+      end
+    end
+  end
+  function agent:parse_stream_event(data)
+    local event = type(data) == "string" and data ~= "" and data ~= "[DONE]" and json.decode(data)
+    if type(event) == "table" then
+      if event.type == "response.output_item.done" and type(event.item) == "table"
+        and event.item.type == "reasoning" and type(event.item.id) == "string"
+      then
+        completed_reasoning[event.item.id] = event.item.encrypted_content
+      elseif event.type == "response.completed" then
+        remember_tool_context(event.response)
+        completed_reasoning = {}
+      end
+    end
+    return parse_stream_event(self, data)
+  end
+  function agent:parse_tool_calls(response)
+    remember_tool_context(response)
+    return parse_tool_calls(self, response)
   end
   function agent:reasoning_options(model)
     local options = { { label = "API default", value = "" } }

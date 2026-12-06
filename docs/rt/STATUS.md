@@ -8,7 +8,7 @@
 | M1 ARM32 ABI | PASS-DEVICE (Win32 smoke) | Surface RT 1 / Windows RT 8.1에서 콘솔 5개 검사와 GUI 한글 표시 확인. 콘솔·GUI 종료 코드 0. 편집기 전체 API와 TLS는 후속 검증. |
 | M2 SDL3·코어 | PASS-DEVICE | Surface RT 1에서 SDL surface 편집기, 프로젝트 트리, 두 탭, 한글 표시·입력, UTF-8 한글 파일명 저장과 다시 열기, 프로젝트 검색 확인. |
 | M3 Assistant UI·프로젝트 세션 | PASS-DEVICE (사용자 보고) | 사용자가 RT에서 오프라인 Assistant 검사 절차가 정상이라고 확인했다. Linux의 별도 프로세스 복원도 통과. |
-| M4 네트워크·OpenAI | PASS-DEVICE (HTTPS·모델 선택·첫 대화·파일 읽기) | RT의 `gpt-5.6-luna`가 읽기 도구를 호출해 `sample.txt`의 마지막 줄을 반환했다. 읽기 거부와 2파일 수정·diff·취소·오류 실기 검증이 남았다. |
+| M4 네트워크·OpenAI | PASS-DEVICE (HTTPS·모델 선택·첫 대화·읽기 승인/거부) | RT의 `gpt-5.6-luna`가 승인된 요청에서 `sample.txt`의 마지막 줄을 반환했다. 두 번째 호출은 `(denied)`로 표시됐다. 2파일 수정·diff·취소·오류 실기 검증이 남았다. |
 | M5–M9 계정 인증·추가 공급자·릴리스 | NOT-STARTED | 실제 기기, 공급자 권한, 인증·보안·성능 테스트를 각 게이트에서 판정한다. |
 
 ## M0 저장소 및 기준 확인
@@ -259,5 +259,9 @@ Cloud의 `33100` 서버에서 다운로드한 ZIP의 무결성과 내부 체크�
   세션이 `OpenAI / gpt-5.6-luna`의 `read_rt_smoke_sample` 호출을 표시했다.
   Assistant가 `sample.txt`의 마지막 줄인 `RT_SMOKE_FIND`를 답하고 `Idle`로
   돌아왔다. 읽기 도구 호출 및 결과 전달의 정상 흐름을 실기에서 확인했다.
-- 별도 대화의 `Deny` 활동은 호스트에서 확인했으며 실기 결과는 대기 중이다.
-  승인된 2파일 수정, diff 일치, 취소·오류는 M4의 후속 실기 항목이다.
+- 후속 실기 화면에서 같은 대화의 두 번째 요청에
+  `Calling read_rt_smoke_sample: (denied)`가 표시됐다. Assistant는 도구 실행이
+  거부되어 `sample.txt`를 읽지 못했다고 응답했고 `Idle`로 돌아왔다. 해당 호출의
+  거부와 이후 응답 완료를 실기에서 확인했다. 거부된 호출의 결과에 파일 내용이
+  포함되지 않는 것은 앞선 호스트 모의 시험에서 확인했다.
+- 승인된 2파일 수정, diff 일치, 취소·오류는 M4의 후속 실기 항목이다.

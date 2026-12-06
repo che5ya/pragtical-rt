@@ -1,12 +1,12 @@
 # Pragtical RT 상태
 
-기준일 2026-12-05 (KST). [HANDOFF.md](HANDOFF.md)의 요구사항과 합격 기준을 적용한다.
+기준일 2026-12-06 (KST). [HANDOFF.md](HANDOFF.md)의 요구사항과 합격 기준을 적용한다.
 
 | 단계 | 상태 | 증거 |
 | --- | --- | --- |
 | M0 소스·빌드 기준 | PASS-HOST (코어) | 공식 최신 안정 릴리스와 Assistant SHA 고정. 깨끗한 안정 태그 Linux 빌드 성공, 테스트 1,455 통과·6 건너뜀. Assistant의 장시간 전체 실행과 일부 파일 도구 검증은 미완료. |
-| M1 ARM32 ABI | PASS-BUILD / PENDING-DEVICE | Win32 콘솔·GUI probe ZIP과 편집기 PE32 ARMNT 0x01C4 확인. Surface RT 1에서 실행·CRT·API·TLS를 검증해야 한다. |
-| M2 SDL3·코어 | PENDING-DEVICE | 안정 태그에 Lua 5.4 호환 수정 두 건을 적용한 편집기 교차 링크 및 기본 import 검사 완료. 창, 입력, 폰트, 저장, 검색 실행은 미검증. |
+| M1 ARM32 ABI | PASS-DEVICE (Win32 smoke) | Surface RT 1 / Windows RT 8.1에서 콘솔 5개 검사와 GUI 한글 표시 확인. 콘솔·GUI 종료 코드 0. 편집기 전체 API와 TLS는 후속 검증. |
+| M2 SDL3·코어 | PASS-BUILD / PENDING-DEVICE | SDL surface와 Lua 5.4를 사용하는 ARM32 오프라인 편집기 ZIP 생성·검사 완료. 창, 입력, 폰트, 저장, 검색은 실기 결과 대기. |
 | M3–M9 Assistant·AI·릴리스 | NOT-STARTED | 실제 기기, 공급자 권한, 인증·보안·성능 테스트를 각 게이트에서 판정한다. |
 
 ## M0 저장소 및 기준 확인
@@ -80,9 +80,35 @@
   artifact를 추가했다. 같은 명령을 Cloud에서 성공했다. GitHub Actions에서의
   워크플로 실행 기록은 아직 없다.
 
-다음 게이트는 Surface RT 1의 Windows RT 8.1에서
-[Win32 smoke 절차](../../tests/rt/smoke/README.md)를 수행하고 결과를 기록하는 것이다.
-특히 오류 복구, CRT와 지연 로딩 API가 실제 기기에서 동작하는지 확인해야 한다.
+### 2026-12-06 Surface RT 1 실기 결과
+
+사용자가 제공한 콘솔·GUI 캡처에서 Windows 버전 `6.3.9600`과
+[Win32 smoke 절차](../../tests/rt/smoke/README.md)의 결과를 확인했다.
+
+- `console.exe > console-log.txt 2>&1` 후 종료 코드 `0`. `setjmp / longjmp`,
+  Win32 스레드 콜백, Unicode 임시 파일 읽기·쓰기, Winsock 루프백 bind,
+  시스템 DLL export 조회가 모두 `PASS`였다.
+- `start "" /wait gui.exe`에서 `ARM32 Win32 checks passed. 한글` 메시지가 표시됐고,
+  창을 닫은 후 종료 코드가 `0`이었다.
+
+이 결과로 사용한 ARM32 툴체인과 기본 Win32/CRT 동작의 실기 검증을 통과했다.
+편집기에서 추가로 사용하는 DLL과 지연 로딩 API, SDL3, 한글 입력 및 TLS는 별도로 검증한다.
+
+## M2 편집기 실기 검증
+
+안정 태그와 Lua 5.4 호환 커밋 `7651d499`로 빌드한 M1 편집기에서
+`meson configure build-rt -Dnet=false`를 적용하고 교차 컴파일했다.
+`scripts/rt/package-editor-smoke.sh`로 포터블 실행 파일, 데이터, 테스트 프로젝트,
+라이선스, PE import 리포트 및 파일별 SHA-256을 패키징했다. 두 실행 파일의
+PE32 ARMNT 0x01C4, NT 6.3, GUI/CUI subsystem과 HTTP·WebSocket 런타임이
+포함되지 않았음을 확인했다. 파일은 `pragtical-rt-m2-editor-smoke.zip`, SHA-256은
+`4884d8a8be0c78f7cf58e50f014b891cda037076db14f432d9e3b61de13d82c9`이다.
+Cloud의 `33100` 서버에서 다운로드한 ZIP의 무결성과 내부 체크섬을 확인했다.
+
+다음 게이트는 [편집기 검사 절차](../../tests/rt/editor-smoke/README-RT.txt)에 따라
+Surface RT에서 편집기를 시작하고 한글을 표시·입력한 뒤, 다른 파일명으로 저장해
+다시 열고 프로젝트 검색이 동작하는지 확인하는 것이다.
+
 TLS에서 신뢰 번들 누락 시 연결을 계속하는 기존 경로는 M4 보안 차단 요건이다.
 검증에 실패하면 중단하도록 수정하고 신뢰할 수 있는 CA 경로를 확정한 뒤에만
 실제 서비스와 계정으로 테스트한다.

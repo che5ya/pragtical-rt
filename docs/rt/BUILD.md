@@ -95,6 +95,22 @@ Windows SDK의 실제 RT 8.1 export와 실기 동작을 확인하기 전에는 P
 실행 가능성을 별도로 판정한다. 아래 문서에서 확인한 항목을 추적한다.
 [COMPATIBILITY.md](COMPATIBILITY.md)
 
+## M2 오프라인 편집기 검사 ZIP
+
+앞 절의 RT 빌드 디렉터리에서 네트워크 기능을 끄고 다시 컴파일한다.
+기존 네트워크 후보 빌드를 보존하려면 별도 빌드 디렉터리를 사용한다.
+
+```sh
+meson configure build-rt -Dnet=false
+meson compile -C build-rt -j 3
+"$PROJECT/scripts/rt/package-editor-smoke.sh" "$toolchain" build-rt \
+  "$PROJECT/build-rt-smoke/pragtical-rt-m2-editor-smoke.zip"
+```
+
+스크립트는 포터블 레이아웃, Lua 5.4, SDL surface, 두 ARMNT 실행 파일,
+네트워크 런타임 제외 및 ZIP 무결성을 확인한다. 압축을 새 폴더에 푼 후
+[RT 편집기 검사 절차](../../tests/rt/editor-smoke/README-RT.txt)를 실행한다.
+
 ## Assistant Lua 5.4 호환 검증
 
 고정한 Assistant의 검증용 체크아웃에서 다음 패치를 적용한 뒤, 수정된

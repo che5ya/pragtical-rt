@@ -57,9 +57,6 @@ local common = require "core.common"
 ---Maximum amount of redirections allowed.
 local MAX_REDIRECTS = 5
 
----Flag to check if CA bundle is been download before processing a request.
-local DOWNLOADING_CACERT_BUNDLE = false
-
 ---Default user agent used on all requests.
 http.user_agent = "Pragtical/" .. VERSION
 
@@ -591,15 +588,6 @@ function http.request(method, url, options)
       return
     end
 
-    while DOWNLOADING_CACERT_BUNDLE and parsed.protocol == "https" do
-      local abort_err = should_abort()
-      if abort_err then
-        on_done(false, abort_err)
-        return
-      end
-      coroutine.yield(0.5)
-    end
-
     local conn, errtcp = net.open_tcp(addr, parsed.port, parsed.protocol == "https")
     if not conn then
       on_done(false, errtcp)
@@ -668,6 +656,28 @@ function http.request(method, url, options)
     if status_code >= 300 and status_code < 400 and location then
       conn:close()
 
+      local redirect_url = resolve_redirect_url(parsed, location)
+      local destination, redirect_error = parse_url(redirect_url)
+      if not destination then
+        on_done(false, redirect_error)
+        return
+      end
+      if parsed.protocol == "https" and destination.protocol ~= "https" then
+        on_done(false, "refusing HTTPS downgrade redirect")
+        return
+      end
+      if parsed.protocol ~= destination.protocol or parsed.port ~= destination.port
+        or parsed.host:lower() ~= destination.host:lower()
+      then
+        for name in pairs(headers or {}) do
+          local key = name:lower()
+          if key == "authorization" or key == "proxy-authorization" or key == "cookie" then
+            on_done(false, "refusing cross-origin redirect with credentials")
+            return
+          end
+        end
+      end
+
       local new_method = method
       local new_options = clone_options(options)
       if status_code == 303 then
@@ -675,7 +685,7 @@ function http.request(method, url, options)
         new_options.body = nil
       end
       new_options.redirect_count = redirect_count + 1
-      return http.request(new_method, resolve_redirect_url(parsed, location), new_options)
+      return http.request(new_method, redirect_url, new_options)
     end
 
     if on_header then
@@ -1097,32 +1107,6 @@ function http.download(url, options)
     on_chunk = chunk_cb,
     on_done = done_cb_inner
   })
-end
-
--- Fetch or update ca bundle if no system provided one (windows, macOS)
-local capath = net.get_cacert_path()
-if capath == nil then
-  local userca = USERDIR .. PATHSEP .. "cacert.pem"
-  local userca_info = system.get_file_info(userca)
-  local two_weeks = 86400 * 14
-  if not userca_info or userca_info.modified + two_weeks < os.time() then
-    http.download("https://curl.se/ca/cacert.pem", {
-      directory = USERDIR,
-      on_progress = function()
-        DOWNLOADING_CACERT_BUNDLE = true
-      end,
-      on_done = function(ok, errmsg)
-        DOWNLOADING_CACERT_BUNDLE = false
-        if ok then
-          net.set_cacert_path(userca)
-        else
-          core.error("Could not obtain CA bundle: %s", errmsg or "unknown error")
-        end
-      end
-    })
-  else
-    net.set_cacert_path(userca)
-  end
 end
 
 return http

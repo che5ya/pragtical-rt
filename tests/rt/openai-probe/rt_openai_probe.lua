@@ -22,6 +22,10 @@ assistant.register_agent("openai", function()
   function agent:get_api_key()
     if self.base_url == endpoint then return session_key end
   end
+  function agent:configured_reasoning_effort()
+    -- The chat probe lets the service choose defaults, including on GPT-4.1.
+    return nil
+  end
   return agent
 end)
 

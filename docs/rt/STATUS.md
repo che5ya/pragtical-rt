@@ -8,7 +8,7 @@
 | M1 ARM32 ABI | PASS-DEVICE (Win32 smoke) | Surface RT 1 / Windows RT 8.1에서 콘솔 5개 검사와 GUI 한글 표시 확인. 콘솔·GUI 종료 코드 0. 편집기 전체 API와 TLS는 후속 검증. |
 | M2 SDL3·코어 | PASS-DEVICE | Surface RT 1에서 SDL surface 편집기, 프로젝트 트리, 두 탭, 한글 표시·입력, UTF-8 한글 파일명 저장과 다시 열기, 프로젝트 검색 확인. |
 | M3 Assistant UI·프로젝트 세션 | PASS-DEVICE (사용자 보고) | 사용자가 RT에서 오프라인 Assistant 검사 절차가 정상이라고 확인했다. Linux의 별도 프로세스 복원도 통과. |
-| M4 네트워크·OpenAI | PASS-BUILD / PENDING-DEVICE | 검증 필수 TLS, 신뢰 CA 및 OpenAI 대화 시험용 ARM32 ZIP 준비. 실제 HTTPS·대화와 파일 도구는 검증 대기. |
+| M4 네트워크·OpenAI | PASS-DEVICE (HTTPS) / 대화 재검증 대기 | RT에서 OpenAI 인증서·호스트 이름 검증과 키 없는 401 확인. `gpt-4.1` 요청의 `reasoning.effort` 오류는 플러그인에서 수정했다. |
 | M5–M9 계정 인증·추가 공급자·릴리스 | NOT-STARTED | 실제 기기, 공급자 권한, 인증·보안·성능 테스트를 각 게이트에서 판정한다. |
 
 ## M0 저장소 및 기준 확인
@@ -148,7 +148,23 @@ Cloud의 `33100` 서버에서 다운로드한 ZIP의 무결성과 내부 체크�
 - `pragtical-rt-m4-openai-probe.zip`을 교차 빌드했다. PE32 ARMNT와 Cloud 다운로드
   사본의 ZIP·파일별 체크섬을 확인했다. SHA-256은
   `dcda4f1295103e94486b9e822510f0e9d178ad4e32378266a0d184a77ffaee8b`.
-- 다음 게이트는 [키 없는 실기 HTTPS 검사와 첫 대화](../../tests/rt/openai-probe/README-OPENAI.txt)다.
+- [키 없는 실기 HTTPS 검사와 첫 대화](../../tests/rt/openai-probe/README-OPENAI.txt)에서
   API 키는 마스킹 입력을 통해 프로세스 메모리에만 두며, 이 프로필의 OpenAI 공급자는
-  공식 HTTPS 주소에만 전송한다. 사용자 키로 유료 요청한 결과는 아직 없다.
-  실제 프로젝트 도구 호출과 타 공급자 인증은 별도 검증이 필요하다.
+  공식 HTTPS 주소에만 전송한다.
+
+### 2026-12-06 실기 HTTPS 통과 및 대화 호환 수정
+
+- Surface RT의 `pragtical.com test evidence\openai-tls.lua` 결과는 1건 통과,
+  0건 실패·건너뜀이었다. 인증서 및 호스트 이름 검증을 거친 키 없는 OpenAI HTTP 401을
+  테스트가 확인했다. 첫 대화에서 `OpenAI / gpt-4.1 (low)`가 HTTP 400과 함께
+  이 모델이 `reasoning.effort`를 지원하지 않는다고 응답했다.
+- RT 대화 시험 프로필은 이제 모델의 서버 기본값을 사용한다. 호스트에서 실제
+  Responses 요청 본문 생성 시 `gpt-4.1`과 `low`를 지정해도 `reasoning`이 생략되고
+  입력 메시지가 보존됨을 확인했다. 마스킹 키·공식 주소 검사도 재통과했다.
+- `pragtical-rt-m4-openai-hotfix.zip`은 `user/plugins/rt_openai_probe.lua`만 업데이트한다.
+  SHA-256은 `711ff09f494aa1dcc1404aa23343603d71d335e701d8283b61943421b2689b11`.
+  새 설치용 `pragtical-rt-m4-openai-probe-r2.zip`의 SHA-256은
+  `f325ab44c13b7328ff95692144bba739008e5efcb0c96b75ad6dcbb5cbc70b07`이다.
+  두 파일 모두 Cloud 서버에서 내려받아 내부 체크섬을 확인했다.
+- 키를 다시 입력하고 새 Assistant 세션에서 짧은 문장으로 재검증한다. 실제 모델 응답,
+  프로젝트 도구 호출과 타 공급자 인증은 별도 검증이 필요하다.

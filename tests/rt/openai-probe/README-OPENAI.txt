@@ -27,5 +27,6 @@ does not provide this API key.
    for example: Reply with a one-line greeting in Korean. Press Ctrl+Enter.
 3. Check whether a reply appears. Report only the result or error message.
    The provider uses the OpenAI Responses API. This build tests conversation;
-   editor tool calls are disabled for this OpenAI profile.
+   editor tool calls are disabled for this OpenAI profile. The profile leaves
+   reasoning settings to the service so it can also use GPT-4.1.
 4. Close the editor or use RT OpenAI: Clear Session Key for later requests.

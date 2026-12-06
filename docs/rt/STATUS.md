@@ -10,8 +10,10 @@
 | M3 Assistant UI·프로젝트 세션 | PASS-DEVICE (사용자 보고) | 사용자가 RT에서 오프라인 Assistant 검사 절차가 정상이라고 확인했다. Linux의 별도 프로세스 복원도 통과. |
 | M4 네트워크·OpenAI | PASS-DEVICE (통합 검증) | Surface RT에서 자동 검사 14건 통과, 실제 Responses 요청에서 승인한 두 fixture 수정과 응답 완료 확인. 스트리밍 중 입력 반응은 사용자 확인. |
 | M5 공식 ChatGPT 로그인 | PASS-DEVICE (로그인·동의·첫 응답·로그아웃) / 실제 토큰 갱신 대기 | Surface RT의 자동 검사 14건 통과. 실제 ChatGPT 플랜 권한과 스트리밍 완료, 로그아웃을 확인했다. 토큰 갱신은 호스트 모의 공급자로 검증했다. |
-| M6 Cursor Cloud Agents | PASS-DEVICE (첫 작업·결과 조회) / 변경 검토·복원 대기 | Surface RT에서 실제 GitHub 저장소의 원격 작업을 실행하고 완료 상태와 한국어 응답을 확인했다. |
-| M7–M9 Codex·IDE 안정화·릴리스 | NOT-STARTED | 실제 기기, 공급자 권한, 인증·보안·성능 테스트를 각 게이트에서 판정한다. |
+| M6 Cursor Cloud Agents | ACCEPTED (첫 작업·결과 조회) | Surface RT의 실제 저장소 작업과 한국어 응답을 사용자가 수용했다. |
+| M7 Codex 에이전트 | DEFERRED (공식 경로 1차 검토) | ChatGPT 플랜과 연결할 수 있는 Codex app-server의 공식 Windows 배포에서 ARM32 지원을 확인하지 못했다. |
+| M8 성능·실사용 안정화 | IN-PROGRESS (호스트 회귀 기준) | 문서·검색·유니코드 회귀 검사 117건 통과. Surface RT 측정과 장시간 검증 대기. |
+| M9 배포·릴리스 | NOT-STARTED | 배포 문서, 아티팩트, 실기 결과 및 알려진 제한을 정리한다. |
 
 ## M0 저장소 및 기준 확인
 
@@ -412,3 +414,29 @@ Cloud의 `33100` 서버에서 다운로드한 ZIP의 무결성과 내부 체크�
   이 계정에서 원격 작업 생성, 완료 상태 조회, 결과 표시가 동작했다.
 - 원격 작업 브랜치의 파일 변경 검토와 편집기 재실행 후 복원은 실기 확인을
   대기한다. 실제 후속 요청과 취소도 호스트 모의 API까지 검증했다.
+- 사용자는 위 실기 화면으로 M6의 첫 작업과 결과를 수용했다. 파일 변경 검토,
+  복원, 후속 요청·취소의 실기 검증은 후속 범위로 남긴다.
+
+## M7 공식 Codex 에이전트 경로 1차 검토
+
+- M5의 `OpenAI (ChatGPT plan)` 미리보기는 ChatGPT 계정 권한으로 Responses API의
+  텍스트 대화를 사용한다. Codex app-server의 공식 플랜 연동도 같은 인증을 활용할
+  수 있으며, 별도의 Codex 프로세스가 프로젝트 도구 실행, 승인, 세션 저장·복원을
+  처리한다. 현재 Assistant의 Codex 어댑터는 `codex app-server`를 시작한다.
+  [공식 app-server 연동](https://developers.openai.com/siwc/token-sharing-open-source/codex-app-server)
+- 공식 최신 릴리스 조회 결과 `rust-v0.174.0`의 Windows app-server 배포는
+  x64와 ARM64였다. Surface RT용 ARM32 실행은 검증되지 않았다.
+  [Codex 릴리스](https://github.com/openai/codex/releases/tag/rust-v0.174.0)
+- OpenAI가 호스팅하는 Agents API는 개발자 API 키와 프로젝트 권한으로 세션 및
+  샌드박스 작업을 제공한다. M5에서 확인한 ChatGPT 플랜 권한과 별도로 검증해야
+  한다. 현재 사용 흐름을 우선해 M8의 회귀 검증부터 진행한다.
+  [Agents API 시작하기](https://developers.openai.com/api/docs/guides/agents-api/quickstart)
+
+## M8 성능·실사용 안정화
+
+- 기존 네트워크 활성 Lua 5.4 Linux 포터블 빌드에서 `doc`, `doc_reload`,
+  `doc_search`, `projectsearch`, `search_ui`, `utf8` 회귀 검사 117건을
+  통과했다. 로그는 `/workspace/scratch/pragtical-rt-m8-baseline.qVGxLa`에 있다.
+- [실측 기준](HANDOFF.md#81-성능-측정-정의)에 따라 시작 시간, 메모리와 CPU,
+  문서·프로젝트 검색, OpenAI 응답 중 편집, 4시간 연속 사용을 Surface RT에서
+  확인한다. 위 호스트 실행은 기능 회귀 기준으로 사용한다.

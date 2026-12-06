@@ -2,8 +2,8 @@
 # SPDX-License-Identifier: MIT
 set -euo pipefail
 
-if [[ $# != 3 ]]; then
-  echo "Usage: package-editor-smoke.sh TOOLCHAIN_DIRECTORY BUILD_DIRECTORY OUTPUT_ZIP" >&2
+if [[ $# != 3 && $# != 4 ]]; then
+  echo "Usage: package-editor-smoke.sh TOOLCHAIN_DIRECTORY BUILD_DIRECTORY OUTPUT_ZIP [ASSISTANT_CHECKOUT]" >&2
   exit 2
 fi
 
@@ -45,6 +45,9 @@ test ! -e "$stage/data/core/websocket.lua"
 mkdir -p "$stage/smoke-project" "$stage/evidence" "$stage/LICENSES"
 cp "$repo/tests/rt/editor-smoke/README-RT.txt" "$stage/"
 cp "$repo/tests/rt/editor-smoke/"{sample,second}.txt "$stage/smoke-project/"
+if [[ $# == 4 ]]; then
+  "$repo/scripts/rt/stage-assistant-smoke.sh" "$4" "$stage"
+fi
 
 for file in pragtical.exe pragtical.com; do
   # Keep unwind tables and retain the unstripped build output on the host.

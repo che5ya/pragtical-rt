@@ -111,6 +111,24 @@ meson compile -C build-rt -j 3
 네트워크 런타임 제외 및 ZIP 무결성을 확인한다. 압축을 새 폴더에 푼 후
 [RT 편집기 검사 절차](../../tests/rt/editor-smoke/README-RT.txt)를 실행한다.
 
+## M3 오프라인 Assistant 검사 ZIP
+
+위 M2 빌드와 [sources.lock.json](sources.lock.json)의 Assistant 체크아웃을
+사용한다. 스크립트가 지정 커밋과 패치 체크섬을 확인하고, Assistant와 테스트 전용
+공급자를 새 포터블 프로필에 배치한다.
+
+```sh
+"$PROJECT/scripts/rt/package-editor-smoke.sh" "$toolchain" build-rt \
+  "$PROJECT/build-rt-smoke/pragtical-rt-m3-assistant-smoke.zip" \
+  "$baseline/pragtical-assistant"
+```
+
+새 폴더에 압축을 풀고 [Assistant 실기 절차](../../tests/rt/assistant-smoke/README-ASSISTANT.txt)를
+실행한다. Linux 호스트에서 같은 테스트를 할 때도 `-Dnet=false -Djit=false -Dppm=false`
+포터블 빌드를 사용한다. 별도 설치 디렉터리에서 `stage-assistant-smoke.sh`를 실행하고
+테스트 프로젝트 디렉터리를 작업 디렉터리로 하여 두 프로세스에서 세션 저장과 복원을
+확인한다.
+
 ## Assistant Lua 5.4 호환 검증
 
 고정한 Assistant의 검증용 체크아웃에서 다음 패치를 적용한 뒤, 수정된

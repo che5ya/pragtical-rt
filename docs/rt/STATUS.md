@@ -6,8 +6,9 @@
 | --- | --- | --- |
 | M0 소스·빌드 기준 | PASS-HOST (코어) | 공식 최신 안정 릴리스와 Assistant SHA 고정. 깨끗한 안정 태그 Linux 빌드 성공, 테스트 1,455 통과·6 건너뜀. Assistant의 장시간 전체 실행과 일부 파일 도구 검증은 미완료. |
 | M1 ARM32 ABI | PASS-DEVICE (Win32 smoke) | Surface RT 1 / Windows RT 8.1에서 콘솔 5개 검사와 GUI 한글 표시 확인. 콘솔·GUI 종료 코드 0. 편집기 전체 API와 TLS는 후속 검증. |
-| M2 SDL3·코어 | 실기 일부 통과 | Surface RT 1에서 SDL surface 편집기 시작·종료, 프로젝트 트리, 두 파일과 탭 열기, 한글 표시·입력 통과. 한글 파일명 저장·재열기, 프로젝트 검색은 실기 결과 대기. |
-| M3–M9 Assistant·AI·릴리스 | NOT-STARTED | 실제 기기, 공급자 권한, 인증·보안·성능 테스트를 각 게이트에서 판정한다. |
+| M2 SDL3·코어 | PASS-DEVICE | Surface RT 1에서 SDL surface 편집기, 프로젝트 트리, 두 탭, 한글 표시·입력, UTF-8 한글 파일명 저장과 다시 열기, 프로젝트 검색 확인. |
+| M3 Assistant UI·프로젝트 세션 | PASS-HOST / PENDING-DEVICE | Linux에서 패널·응답·프로젝트 저장 및 별도 프로세스의 세션 복원 통과. ARM32 검사 ZIP 준비, 실기 결과 대기. |
+| M4–M9 네트워크·AI·릴리스 | NOT-STARTED | 실제 기기, 공급자 권한, 인증·보안·성능 테스트를 각 게이트에서 판정한다. |
 
 ## M0 저장소 및 기준 확인
 
@@ -111,9 +112,26 @@ Cloud의 `33100` 서버에서 다운로드한 ZIP의 무결성과 내부 체크�
   `start "" /wait pragtical.exe smoke-project`의 GUI 실행 및 종료 코드 `0`을 확인했다.
 - 프로젝트 트리에서 `sample.txt`와 `second.txt`가 각각 탭에 열렸고,
   `sample.txt`의 UTF-8 한글 문장이 화면에 표시됐다. 사용자가 입력도 정상이라고 확인했다.
-- [편집기 검사 절차](../../tests/rt/editor-smoke/README-RT.txt) 중 한글 파일명으로
-  저장한 문서를 닫았다 다시 열어 내용 확인하기와 `RT_SMOKE_FIND` 프로젝트 검색은
-  아직 결과를 받지 않았다.
+- 후속 캡처에 `한글-저장.txt` 탭과 저장한 한글 문장이 표시됐다. 동일 문장의
+  첨부 파일도 35바이트 UTF-8, CRLF로 정상 해석했다. `RT_` 프로젝트 검색에서
+  `sample.txt` 3행과 `second.txt` 2행의 `RT_SMOKE_FIND`를 찾아 2개 파일에서
+  2건이 나왔다. 제공된 테스트 프로젝트에서 표시된 시간은 0.12초였다.
+  이 값은 일반적인 성능 목표나 실측 벤치마크로 사용하지 않는다.
+
+## M3 오프라인 Assistant 패널과 세션
+
+- M2에서 실기 확인한 `-Dnet=false` Lua 5.4 빌드에 Assistant
+  `90022e87bdddacf664d5c7b65cf9ced1752e6717`과 `table.unpack` 호환 패치를 적용했다.
+  패키지 전용 `RT Offline Smoke` 공급자는 Assistant의 등록 API와 UI·프로젝트 저장
+  경로를 사용하며, 고정 응답만 반환한다. 실제 로그인과 서비스 연결은 M4 이후에 검증한다.
+- Linux의 동일한 오프라인 Lua 5.4 구성에서 `pragtical test evidence/assistant-session.lua`
+  두 테스트 모두 통과했다. 같은 프로젝트에서 `PRAGTICAL_RT_SMOKE_RESUME_ONLY=1`로
+  새 프로세스를 실행한 복원 테스트도 통과했다. 로그는
+  `/workspace/scratch/pragtical-rt-m3-host-{session,resume}.log`.
+- `pragtical-rt-m3-assistant-smoke.zip`을 만들고 PE32 ARMNT, ZIP과 내부 파일
+  체크섬을 Cloud의 `33100` 다운로드 서버에서 받은 사본으로 검증했다. SHA-256은
+  `42826cb124a5324f61a039fc69286e4054c916613e8873dc7d31ba34bc188ccd`.
+  다음 게이트는 [Assistant 실기 절차](../../tests/rt/assistant-smoke/README-ASSISTANT.txt)다.
 
 TLS에서 신뢰 번들 누락 시 연결을 계속하는 기존 경로는 M4 보안 차단 요건이다.
 검증에 실패하면 중단하도록 수정하고 신뢰할 수 있는 CA 경로를 확정한 뒤에만

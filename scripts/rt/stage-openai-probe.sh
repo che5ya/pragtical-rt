@@ -23,6 +23,15 @@ tmp=$(mktemp -d)
 trap 'rm -rf -- "$tmp"' EXIT
 dpkg-deb -x "$deb" "$tmp"
 "$repo/scripts/rt/stage-assistant-smoke.sh" "$1" "$stage" --openai-probe
+probe="$repo/tests/rt/openai-probe"
+validation="$probe/m4-validation"
+mkdir -p "$stage/user/plugins/rt_m4_validation" "$stage/evidence/m4"
+cp "$validation/edit.lua" "$stage/user/plugins/rt_m4_validation/"
+cp "$validation/checks.lua" "$probe/session-key.lua" "$probe/openai-tls.lua" "$stage/evidence/m4/"
+cp "$validation/README-M4.txt" "$stage/"
+sed 's/$/\r/' "$validation/Run-M4-Validation.cmd" > "$stage/Run-M4-Validation.cmd"
+printf 'Fixture A\nstate: pending\n' > "$stage/smoke-project/m4-a.txt"
+printf 'Fixture B\nstate: pending\n' > "$stage/smoke-project/m4-b.txt"
 mkdir -p "$stage/LICENSES"
 # The Debian package's Mozilla directory excludes host and enterprise CAs.
 export LC_ALL=C

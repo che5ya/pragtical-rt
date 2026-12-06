@@ -8,7 +8,7 @@
 | M1 ARM32 ABI | PASS-DEVICE (Win32 smoke) | Surface RT 1 / Windows RT 8.1에서 콘솔 5개 검사와 GUI 한글 표시 확인. 콘솔·GUI 종료 코드 0. 편집기 전체 API와 TLS는 후속 검증. |
 | M2 SDL3·코어 | PASS-DEVICE | Surface RT 1에서 SDL surface 편집기, 프로젝트 트리, 두 탭, 한글 표시·입력, UTF-8 한글 파일명 저장과 다시 열기, 프로젝트 검색 확인. |
 | M3 Assistant UI·프로젝트 세션 | PASS-DEVICE (사용자 보고) | 사용자가 RT에서 오프라인 Assistant 검사 절차가 정상이라고 확인했다. Linux의 별도 프로세스 복원도 통과. |
-| M4 네트워크·OpenAI | PASS-DEVICE (HTTPS·모델 선택·첫 대화·읽기 승인/거부) | RT의 `gpt-5.6-luna`가 승인된 요청에서 `sample.txt`의 마지막 줄을 반환했다. 두 번째 호출은 `(denied)`로 표시됐다. 2파일 수정·diff·취소·오류 실기 검증이 남았다. |
+| M4 네트워크·OpenAI | PASS-DEVICE (HTTPS·대화·읽기 승인/거부) / 통합 실기 대기 | RT에서 `gpt-5.6-luna`와 파일 읽기 승인·거부를 확인했다. 통합 ZIP은 2파일 수정·취소·충돌·전송 오류 검사를 묶고 실기 승인과 편집 반응을 한 보고서에 기록한다. |
 | M5–M9 계정 인증·추가 공급자·릴리스 | NOT-STARTED | 실제 기기, 공급자 권한, 인증·보안·성능 테스트를 각 게이트에서 판정한다. |
 
 ## M0 저장소 및 기준 확인
@@ -265,3 +265,26 @@ Cloud의 `33100` 서버에서 다운로드한 ZIP의 무결성과 내부 체크�
   거부와 이후 응답 완료를 실기에서 확인했다. 거부된 호출의 결과에 파일 내용이
   포함되지 않는 것은 앞선 호스트 모의 시험에서 확인했다.
 - 승인된 2파일 수정, diff 일치, 취소·오류는 M4의 후속 실기 항목이다.
+
+### 2026-12-06 M4 통합 검증 패키지
+
+- `pragtical-rt-m4-validation.zip`의 `Run-M4-Validation.cmd`가 자동 검사를
+  실행한 뒤 같은 폴더의 편집기를 열고 `m4-validation.txt`에 결과를 모은다.
+  [실기 절차](../../tests/rt/openai-probe/m4-validation/README-M4.txt)에 따라 사용자
+  API 키를 입력하고 OpenAI에 프롬프트 한 번을 보내 두 파일의 diff를 승인한다.
+  스트리밍 중 입력 반응은 편집기 종료 후 응답하면 같은 보고서에 기록된다.
+- 검증 모드에서만 두 공개 fixture의 `pending` 상태를 `reviewed`로 바꾸는 도구를
+  등록한다. 승인 전 diff 표시, 적용 직전 디스크 내용·미저장 버퍼 확인, 임시 파일
+  준비, 부분 실패 시 원본 복원을 적용했다. 복원에 실패하면 백업을
+  `m4-transaction`에 보존한다. 쓰기 권한은 이 두 fixture에 한정한다.
+- Linux에서 자동 검사 13건이 두 번 연속 통과했다. 파일 거부·취소, 충돌, 잠김,
+  두 번째 게시 실패 후 복구와 HTTP 401/403/429/500, 연결 중단, SSE 절단,
+  UTF-8 경계 및 후속 요청 복구를 포함한다. 잘린 JSON 이벤트가 Lua 예외로
+  처리되던 문제도 이 검사에서 발견해 수정했다.
+- 모의 API로 배포 프로필의 실제 승인 경로와 보고서 기록을 별도로 검증했다.
+  TLS 루프백 6건이 통과했다. Cloud의 공개 OpenAI HTTPS 검사는 DNS 오류로
+  완료하지 못했다. Surface RT의 실행 스크립트는 키 없는 HTTPS 검사도 함께 실행한다.
+  호스트 로그는 `/workspace/scratch/pragtical-rt-m4-validation-*.log`.
+- 포트 `33100`에서 내려받은 ZIP의 PE32 ARMNT, 배치 파일 및 내부 체크섬을 검증했다.
+  SHA-256은 `fa8f8d94d7cf5bedfe8c2def20c4bfcfccdfbe0ea6639822557574697474e9af`다.
+  Surface RT의 통합 실행과 실제 2파일 수정 및 입력 반응은 실기 검증 대기다.

@@ -8,6 +8,12 @@ local http = require "core.http"
 local json = require "core.json"
 local ModelDialog = require "plugins.assistant.ui.modeldialog"
 
+local function test_conversation(agent, project)
+  local conversation = Conversation(agent, project)
+  conversation.save = function() return true end
+  return conversation
+end
+
 local function set_test_key()
   local dialog = {
     text = {
@@ -38,7 +44,7 @@ test.test("OpenAI probe uses a masked session key only for the official origin",
   set_test_key()
   agent:configure({ base_url = "https://example.test", tool_calling = true })
   test.equal(agent.base_url, "https://api.openai.com")
-  test.is_nil(agent:build_payload(Conversation(agent, "other-project")).tools)
+  test.is_nil(agent:build_payload(test_conversation(agent, "other-project")).tools)
   test.equal(agent:get_headers().Authorization, "Bearer sk-test-fixture")
   agent.base_url = "https://example.test"
   test.is_nil(agent:get_headers().Authorization)
@@ -53,7 +59,7 @@ test.test("GPT-4.1 conversation omits unsupported reasoning options", function()
   agent.model = "gpt-4.1"
   agent.reasoning_effort = "low"
   agent:configure({})
-  local conversation = Conversation(agent)
+  local conversation = test_conversation(agent)
   conversation:add("user", "Hello from the RT test fixture", { autosave = false })
   local payload = agent:build_payload(conversation)
   test.equal(payload.model, "gpt-4.1")
@@ -107,13 +113,13 @@ test.test("OpenAI lists account models and applies only the chosen reasoning ove
   dialog:on_close()
 
   local send_error
-  backend:send(agent, Conversation(agent), function(success, problem)
+  backend:send(agent, test_conversation(agent), function(success, problem)
     if not success then send_error = problem end
   end)
   test.equal(send_error, "Choose an OpenAI model with Ctrl+M before sending a message.")
 
   agent.model = models[2]
-  local conversation = Conversation(agent)
+  local conversation = test_conversation(agent)
   conversation:add("user", "Hello from RT", { autosave = false })
   test.is_nil(agent:build_payload(conversation).reasoning)
   agent.reasoning_effort = "xhigh"
@@ -127,7 +133,7 @@ test.test("Luna receives a streaming request without unsupported sampling option
   local agent = assistant.get_agent("openai")()
   agent:configure({})
   agent.model = "gpt-5.6-luna"
-  local conversation = Conversation(agent)
+  local conversation = test_conversation(agent)
   conversation:add("user", "Say hello in Korean", { autosave = false })
   local backend = assistant.get_backend("http")()
   local request, reply, problem
@@ -166,8 +172,8 @@ local smoke_tool = "read_rt_smoke_sample"
 
 test.test("Smoke read rejects other tools, paths, and arguments", function()
   local agent = assistant.get_agent("openai")():configure({})
-  local outside = Conversation(agent, "other-project")
-  local inside = Conversation(agent, smoke_project)
+  local outside = test_conversation(agent, "other-project")
+  local inside = test_conversation(agent, smoke_project)
   test.same(agent:tool_names_for_mode(outside), {})
   test.same(agent:tool_names_for_mode(inside), { smoke_tool })
   agent._assistant_tool_conversation = outside
@@ -194,7 +200,7 @@ test.test("OpenAI smoke read continues with reasoning, the call and the approved
   local ok, err = pcall(function()
     for _, decision in ipairs({ "allow", "deny" }) do
       local backend = assistant.get_backend("http")()
-      local conversation = Conversation(agent, smoke_project)
+      local conversation = test_conversation(agent, smoke_project)
       conversation:add("user", "Use the smoke tool to read sample.txt.", { autosave = false })
       local bodies, approval, reply, wire = {}
       http.request = function(method, url, options)
@@ -265,7 +271,7 @@ test.test("OpenAI smoke read continues with reasoning, the call and the approved
       end
       test.equal(reply, "Test reply")
       test.not_ok(json.encode(conversation.messages):find("opaque-fixture", 1, true))
-      local restored = Conversation(agent, smoke_project)
+      local restored = test_conversation(agent, smoke_project)
       restored.messages = conversation.messages
       local restored_input = agent:build_payload(restored).input
       for _, item in ipairs(restored_input) do

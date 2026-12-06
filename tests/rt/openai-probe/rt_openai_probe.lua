@@ -20,6 +20,16 @@ local smoke_filename = "sample.txt"
 local smoke_contents = "Pragtical RT editor smoke fixture\n한글 표시와 입력을 확인합니다.\nRT_SMOKE_FIND\n"
 local session_key
 local tool_contexts = setmetatable({}, { __mode = "k" })
+local m4_edit = os.getenv("PRAGTICAL_RT_M4_VALIDATION") == "1"
+  and require "plugins.rt_m4_validation.edit"
+
+local function report_m4(status)
+  local report = io.open(EXEDIR .. PATHSEP .. "m4-validation.txt", "ab")
+  if report then
+    report:write(status .. "\r\n")
+    report:close()
+  end
+end
 
 local effort_levels = { "minimal", "low", "medium", "high", "xhigh", "max" }
 local valid_effort = {}
@@ -53,9 +63,11 @@ assistant.register_agent("openai", function()
   local agent = openai()
   local configure, parse_models = agent.configure, agent.parse_models_response
   local parse_stream_event, parse_tool_calls = agent.parse_stream_event, agent.parse_tool_calls
+  local parse_stream_tool_calls = agent.parse_stream_tool_call_deltas
   local build_payload = agent.build_payload
   local current_tool_context
   local completed_reasoning = {}
+  local invalid_stream_data
   agent.model = ""
   agent.reasoning_effort = ""
   function agent:configure(settings)
@@ -69,11 +81,32 @@ assistant.register_agent("openai", function()
     return conversation and conversation.project_dir == smoke_project
       and not permission.autopilot(agent, conversation)
   end
+  local function can_edit_m4(conversation)
+    return m4_edit and can_read_smoke_sample(conversation)
+      and agent:normalize_collaboration_mode(conversation.collaboration_mode) ~= "plan"
+  end
   function agent:tool_names_for_mode(conversation)
+    if can_edit_m4(conversation) then return { smoke_tool, m4_edit.name } end
     return can_read_smoke_sample(conversation) and { smoke_tool } or {}
   end
   function agent:tool_is_enabled(name)
-    return name == smoke_tool
+    return name == smoke_tool or (m4_edit and name == m4_edit.name)
+  end
+  if m4_edit then
+    local tool = m4_edit.tool(smoke_project, can_edit_m4)
+    local apply, display = tool.callback, agent.tool_call_display
+    tool.callback = function(args)
+      local ok, result = apply(args)
+      report_m4(ok and "LIVE FIXTURE EDIT PASS" or "LIVE FIXTURE EDIT FAILED")
+      return ok, result
+    end
+    agent:register_tool(m4_edit.name, tool)
+    function agent:tool_call_display(call)
+      if call.name == m4_edit.name and m4_edit.valid(call.arguments) then
+        return "Review both M4 fixture changes before approving.\n\n```diff\n" .. m4_edit.diff() .. "\n```"
+      end
+      return display(self, call)
+    end
   end
   agent:register_tool(smoke_tool, {
     description = "Read the bundled sample.txt to confirm the RT smoke project can read a file.",
@@ -128,6 +161,7 @@ assistant.register_agent("openai", function()
     local context = tool_contexts[conversation] or {}
     tool_contexts[conversation] = context
     current_tool_context, completed_reasoning = context, {}
+    invalid_stream_data = nil
     if payload.tools then payload.include = { "reasoning.encrypted_content" } end
 
     local input, call_ids = {}, {}
@@ -168,8 +202,12 @@ assistant.register_agent("openai", function()
     end
   end
   function agent:parse_stream_event(data)
-    local event = type(data) == "string" and data ~= "" and data ~= "[DONE]" and json.decode(data)
-    if type(event) == "table" then
+    if type(data) == "string" and data ~= "" and data ~= "[DONE]" then
+      local ok, event = pcall(json.decode, data)
+      if not ok or type(event) ~= "table" then
+        invalid_stream_data = data
+        return nil, false, nil, { message = "Invalid or incomplete JSON event in OpenAI Responses stream" }
+      end
       if event.type == "response.output_item.done" and type(event.item) == "table"
         and event.item.type == "reasoning" and type(event.item.id) == "string"
       then
@@ -180,6 +218,10 @@ assistant.register_agent("openai", function()
       end
     end
     return parse_stream_event(self, data)
+  end
+  function agent:parse_stream_tool_call_deltas(data)
+    if invalid_stream_data and data == invalid_stream_data then return {}, false end
+    return parse_stream_tool_calls(self, data)
   end
   function agent:parse_tool_calls(response)
     remember_tool_context(response)
@@ -210,6 +252,16 @@ end)
 assistant.register_backend("http", function()
   local backend = HttpBackend()
   local list_models, send = backend.list_models, backend.send
+  if m4_edit then
+    local resolve = backend.resolve_tool_call
+    function backend:resolve_tool_call(agent, conversation, request, decision, callback)
+      local pending = self.pending_tool_call
+      if pending and pending.conversation == conversation and pending.call.name == m4_edit.name then
+        report_m4(decision == "allow" and "LIVE FIXTURE EDIT APPROVED" or "LIVE FIXTURE EDIT DENIED")
+      end
+      return resolve(self, agent, conversation, request, decision, callback)
+    end
+  end
   function backend:list_models(agent, callback)
     if agent.name == "openai" and not agent:get_api_key() then
       callback(false, "Set your OpenAI session key before listing models.")
@@ -229,6 +281,22 @@ assistant.register_backend("http", function()
         conversation:set_status("error", { autosave = false })
         callback(false, err)
         return
+      end
+      if m4_edit and conversation.project_dir == smoke_project then
+        local complete = callback
+        callback = function(ok, failure, text, meta)
+          if ok and meta and meta.event == "tool_call_request"
+            and meta.request and meta.request.call and meta.request.call.name == m4_edit.name
+          then
+            report_m4("LIVE DIFF APPROVAL REQUEST")
+          elseif ok and meta and meta.done then
+            report_m4("LIVE OPENAI RESPONSE PASS")
+          elseif not ok then
+            local status = meta and meta.info and tonumber(meta.info.status)
+            report_m4("LIVE OPENAI RESPONSE FAILED" .. (status and (" HTTP " .. status) or ""))
+          end
+          return complete(ok, failure, text, meta)
+        end
       end
     end
     return send(self, agent, conversation, callback)

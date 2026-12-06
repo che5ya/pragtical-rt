@@ -12,7 +12,7 @@
 | M5 공식 ChatGPT 로그인 | PASS-DEVICE (로그인·동의·첫 응답·로그아웃) / 실제 토큰 갱신 대기 | Surface RT의 자동 검사 14건 통과. 실제 ChatGPT 플랜 권한과 스트리밍 완료, 로그아웃을 확인했다. 토큰 갱신은 호스트 모의 공급자로 검증했다. |
 | M6 Cursor Cloud Agents | ACCEPTED (첫 작업·결과 조회) | Surface RT의 실제 저장소 작업과 한국어 응답을 사용자가 수용했다. |
 | M7 Codex 에이전트 | IN-PROGRESS (호스트 작업 검증·ARM32 포팅) | 실제 Codex의 파일 읽기·승인 후 두 파일 수정·테스트 실행은 Linux에서 통과했다. ARM32 app-server 전체 빌드는 Windows 바인딩에서 막혔다. |
-| M8 성능·실사용 안정화 | IN-PROGRESS (호스트 회귀 기준) | 문서·검색·유니코드 회귀 검사 117건 통과. Surface RT 측정과 장시간 검증 대기. |
+| M8 성능·실사용 안정화 | IN-PROGRESS (통합 실기 ZIP 준비) | 호스트 회귀 117건과 빠른 편집기 검사 통과. Surface RT 실측과 4시간 검사 대기. |
 | M9 배포·릴리스 | NOT-STARTED | 배포 문서, 아티팩트, 실기 결과 및 알려진 제한을 정리한다. |
 
 ## M0 저장소 및 기준 확인
@@ -463,3 +463,19 @@ Cloud의 `33100` 서버에서 다운로드한 ZIP의 무결성과 내부 체크�
 - [실측 기준](HANDOFF.md#81-성능-측정-정의)에 따라 시작 시간, 메모리와 CPU,
   문서·프로젝트 검색, OpenAI 응답 중 편집, 4시간 연속 사용을 Surface RT에서
   확인한다. 위 호스트 실행은 기능 회귀 기준으로 사용한다.
+
+### 2026-12-06 M7 런타임·M8 편집기 통합 검증
+
+- `Run-M7-M8-Validation.cmd`가 M7 ARM32 Rust 런타임 확인과 M8 편집기 검사를
+  실행하고 `m7-m8-validation.txt`에 모은다. Q는 빠른 검사이며 F는 10회 재시작,
+  60초 유휴 측정, 4시간 이상 반복 편집을 포함한다. M7 Codex 실기 작업은
+  app-server 빌드 후 별도로 판정한다. [실기 안내](../../tests/rt/m8-validation/README-M7-M8.txt)
+- Linux Lua 5.4/Xvfb에서 첫 문서 프레임 감지와 종료, 1,000개 파일 두 번 검색
+  (각 10건), 루프백 SSE 중 한글 입력, 30개 파일 저장·다시 열기를 확인했다.
+  대기 시간을 줄인 반복 검사에서는 첫 편집과 후속 3회 편집을 확인했다.
+  Surface RT의 4시간 데이터, 실제 OpenAI 연결, 물리 키보드·절전 복귀는
+  실기 확인을 대기한다.
+- ARM32 M8 측정기를 교차 컴파일했고 `K32GetProcessMemoryInfo` import를 확인했다.
+  포트 `33100`에서 받은 ZIP 사본의 네 실행 파일 PE 헤더, 검증 배치, 1,000개
+  테스트 파일 및 내부 SHA-256을 확인했다. ZIP SHA-256은
+  `0668e3bd03f1d8f4ef8ba1694bc694e89f390e9e9fe10f535d00ee50cbc70efe`다.

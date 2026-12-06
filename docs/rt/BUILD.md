@@ -206,3 +206,19 @@ scripts/rt/build-m7-rust-smoke.sh "$toolchain" "$rust_toolchain" build-rt-smoke/
 기반을 검사한다. M7 기능 합격은 실제 Surface RT에서 Codex app-server가
 지정한 로컬 프로젝트의 소스를 읽고, 승인받은 변경을 적용하고, 프로젝트
 테스트를 실행할 때 판정한다.
+
+## M7 런타임과 M8 편집기 통합 검증 ZIP
+
+M5 포터블 검증 ZIP, 위 M7 런타임 검사 디렉터리 및 Rust 1.99.1 배포본의
+라이선스 파일을 사용한다. 배포 시 추가하는 M8 측정기도 ARM32로 교차 빌드하고,
+실행 파일 네 개의 ARMNT/NT 6.3 헤더, ZIP 및 파일별 SHA-256을 검사한다.
+
+```sh
+scripts/rt/package-m7-m8-validation.sh "$toolchain" "$m5_zip" \
+  build-rt-smoke/m7 "$rust_toolchain" \
+  build-rt-smoke/pragtical-rt-m7-m8-validation.zip
+```
+
+새 폴더에 풀고 `Run-M7-M8-Validation.cmd`를 한 번 실행한다. Q는 짧은 검증,
+F는 10회 재시작, 60초 유휴 상태 및 4시간 이상 반복 편집을 포함한다. 실행 결과는
+`m7-m8-validation.txt`에 모인다. [실기 안내](../../tests/rt/m8-validation/README-M7-M8.txt)

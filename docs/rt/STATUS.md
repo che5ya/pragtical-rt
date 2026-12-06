@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | M0 소스·빌드 기준 | PASS-HOST (코어) | 공식 최신 안정 릴리스와 Assistant SHA 고정. 깨끗한 안정 태그 Linux 빌드 성공, 테스트 1,455 통과·6 건너뜀. Assistant의 장시간 전체 실행과 일부 파일 도구 검증은 미완료. |
 | M1 ARM32 ABI | PASS-DEVICE (Win32 smoke) | Surface RT 1 / Windows RT 8.1에서 콘솔 5개 검사와 GUI 한글 표시 확인. 콘솔·GUI 종료 코드 0. 편집기 전체 API와 TLS는 후속 검증. |
-| M2 SDL3·코어 | PASS-BUILD / PENDING-DEVICE | SDL surface와 Lua 5.4를 사용하는 ARM32 오프라인 편집기 ZIP 생성·검사 완료. 창, 입력, 폰트, 저장, 검색은 실기 결과 대기. |
+| M2 SDL3·코어 | 실기 일부 통과 | Surface RT 1에서 SDL surface 편집기 시작·종료, 프로젝트 트리, 두 파일과 탭 열기, 한글 표시·입력 통과. 한글 파일명 저장·재열기, 프로젝트 검색은 실기 결과 대기. |
 | M3–M9 Assistant·AI·릴리스 | NOT-STARTED | 실제 기기, 공급자 권한, 인증·보안·성능 테스트를 각 게이트에서 판정한다. |
 
 ## M0 저장소 및 기준 확인
@@ -105,9 +105,15 @@ PE32 ARMNT 0x01C4, NT 6.3, GUI/CUI subsystem과 HTTP·WebSocket 런타임이
 `4884d8a8be0c78f7cf58e50f014b891cda037076db14f432d9e3b61de13d82c9`이다.
 Cloud의 `33100` 서버에서 다운로드한 ZIP의 무결성과 내부 체크섬을 확인했다.
 
-다음 게이트는 [편집기 검사 절차](../../tests/rt/editor-smoke/README-RT.txt)에 따라
-Surface RT에서 편집기를 시작하고 한글을 표시·입력한 뒤, 다른 파일명으로 저장해
-다시 열고 프로젝트 검색이 동작하는지 확인하는 것이다.
+### 2026-12-06 Surface RT 1 실기 결과
+
+- 사용자 캡처에서 `pragtical.com --version`의 `3.16.0 (git-862c173c)` 출력,
+  `start "" /wait pragtical.exe smoke-project`의 GUI 실행 및 종료 코드 `0`을 확인했다.
+- 프로젝트 트리에서 `sample.txt`와 `second.txt`가 각각 탭에 열렸고,
+  `sample.txt`의 UTF-8 한글 문장이 화면에 표시됐다. 사용자가 입력도 정상이라고 확인했다.
+- [편집기 검사 절차](../../tests/rt/editor-smoke/README-RT.txt) 중 한글 파일명으로
+  저장한 문서를 닫았다 다시 열어 내용 확인하기와 `RT_SMOKE_FIND` 프로젝트 검색은
+  아직 결과를 받지 않았다.
 
 TLS에서 신뢰 번들 누락 시 연결을 계속하는 기존 경로는 M4 보안 차단 요건이다.
 검증에 실패하면 중단하도록 수정하고 신뢰할 수 있는 CA 경로를 확정한 뒤에만

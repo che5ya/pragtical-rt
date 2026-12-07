@@ -230,3 +230,6 @@ for the pinned inputs.
   successful editor launch from the Start screen on Surface RT. This completes
   the device check for the regular installation profile. See the [release
   notes](RELEASE.md) for the package and installation instructions.
+- On 2026-12-08 (KST), the operator's PowerShell SHA-256 for the downloaded ZIP
+  matched the release candidate. The GitHub release is a draft awaiting its
+  ZIP and checksum attachments after the upload endpoint returned HTTP 401.

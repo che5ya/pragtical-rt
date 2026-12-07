@@ -205,7 +205,7 @@ for the pinned inputs.
   [Plugin catalog](https://github.com/pragtical/plugins/blob/master/manifest.json)
   · [Assistant](https://github.com/pragtical/assistant)
 
-## Release baseline and 3.16.0.2 candidate
+## Release baseline and 3.16.0.2 verification
 
 - On 2026-12-07, upstream `pragtical/pragtical:master` was verified at
   `169918da`. Fast-forwarded the fork's `master` from `91f814cc` to that
@@ -226,6 +226,7 @@ for the pinned inputs.
   and PPM were confirmed as ARMv7 PE32 executables targeting Windows 6.3.
   Release ZIP SHA-256 is
   `07c729c2b174b34a8bb197727c4e0c79354dec6cae8b61748e98fa428a4fc447`.
-- The normal `setup.exe` confirmation and Start screen launch under the regular
-  profile are the remaining device check for this candidate. The [release
-  notes](RELEASE.md) describe the package and how to build it.
+- The device operator confirmed normal installation with `setup.exe` and a
+  successful editor launch from the Start screen on Surface RT. This completes
+  the device check for the regular installation profile. See the [release
+  notes](RELEASE.md) for the package and installation instructions.

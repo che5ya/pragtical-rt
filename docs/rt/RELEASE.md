@@ -1,4 +1,4 @@
-# Pragtical RT 3.16.0.2 릴리즈 후보
+# Pragtical RT 3.16.0.2
 
 Surface RT의 Windows RT 8.1 데스크톱용 Pragtical 설치판입니다. 이번 릴리즈부터 `upstream/winrt-arm32`를 배포 기준으로 사용합니다. 패키지 버전은 `3.16.0.2`이며 편집기가 표시하는 버전은 실기에서 검증한 `3.16.0-jit (git-d9d03026)`입니다.
 
@@ -16,7 +16,11 @@ Surface RT의 Windows RT 8.1 데스크톱용 Pragtical 설치판입니다. 이�
 
 - LuaJIT 2.1과 FFI를 포함합니다. 편집기는 인터프리터 모드로 시작합니다. Windows ARM용 네이티브 예외 언와인딩과 LuaJIT 프로파일러는 비활성화되어 있습니다.
 - Plugin Manager와 ARM32 PPM, HTTPS 인증서 번들을 포함합니다.
-- Surface RT에서 r4의 설치·재설치·제거, 한글 입력 및 파일 저장·다시 열기, 프로젝트 검색, PPM과 검증된 HTTPS가 통과했습니다. 독립 LuaJIT의 FFI와 JIT 및 편집기의 별도 JIT HTTPS 검사도 통과했습니다. [실기 검증 기록](STATUS.md#surface-rt-device-results-for-luajit-validation-r4)
+- Surface RT에서 이 ZIP의 `setup.exe`로 일반 설치한 뒤 시작 화면에서 편집기를 실행했습니다. 같은 설치 파일을 쓴 r4 검증에서는 재설치·제거, 한글 입력 및 파일 저장·다시 열기, 프로젝트 검색, PPM과 검증된 HTTPS가 통과했습니다. 독립 LuaJIT의 FFI와 JIT 및 편집기의 별도 JIT HTTPS 검사도 통과했습니다. [실기 검증 기록](STATUS.md#release-baseline-and-31602-verification)
+
+## English
+
+This installer targets Windows RT 8.1 ARM32 devices configured to run third-party desktop apps. Extract the ZIP, run `setup.exe`, then open **Pragtical WinRT LuaJIT** from the Start screen. Installation and launch passed on Surface RT. The package includes LuaJIT 2.1 with FFI, Plugin Manager, and verified HTTPS support. You can install Assistant through Plugin Manager and connect to OpenAI with an API key.
 
 ## 패키징과 확인
 
@@ -28,5 +32,3 @@ bash scripts/rt/package-winrt-release.sh \
   95516627111d8a44b29892fb06e8e64951d764c623a4b7251431985143c021be \
   /path/to/pragtical-rt-3.16.0.2-winrt81-arm32.zip
 ```
-
-r4 스크립트는 별도 검증 프로필로 설치했습니다. 일반 사용자 설치 경로는 Surface RT에서 `setup.exe`를 열고 시작 화면 바로가기로 편집기를 한 번 실행해 확인할 수 있습니다.

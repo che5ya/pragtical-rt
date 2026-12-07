@@ -246,7 +246,7 @@ for the pinned inputs.
   [Release](https://github.com/che5ya/pragtical-rt/releases/tag/rt-3.16.0.2)
   · [Workflow run](https://github.com/che5ya/pragtical-rt/actions/runs/47851282536)
 
-## 3.16.0.3 branding and portable startup candidate
+## 3.16.0.3 branding and portable startup
 
 - The LuaJIT installer's Start screen shortcut and Control Panel entry display
   `Pragtical`. Setup and its maintenance launcher embed the upstream icon, and
@@ -264,7 +264,8 @@ for the pinned inputs.
   installer confirmation automatically verified the old-to-new upgrade,
   shortcut name and icon location, uninstall metadata, profile preservation,
   reinstall and removal. QEMU emitted Thumb PC alignment diagnostics during
-  that run. The new Start screen appearance has not been observed on Surface RT.
+  that run. The device operator subsequently confirmed the corrected 3.16.0.3
+  build worked on Surface RT.
 - Installer ZIP SHA-256
   `7b239e4751ee90ae41ec28ba9c19eabf2ad6fc9b29a77f10f19ff9c9423273e7`.
   Portable ZIP SHA-256

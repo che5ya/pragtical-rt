@@ -2343,7 +2343,7 @@ static int f_tokenizer_tokenize(lua_State *L) {
         if (tokens.count) last = tokens.items[tokens.count - 1];
         tokenizer_token_buffer_push(&tokens, &text, "incomplete", i, (lua_Integer) text.char_len);
         int result_idx = tokenizer_token_buffer_to_lua(L, &tokens, &text, existing_result, prefix);
-        lua_pushliteral(L, "\0");
+        lua_pushlstring(L, "\0", 1);
         lua_newtable(L);
         lua_pushvalue(L, -3);
         lua_setfield(L, -2, "res");

@@ -22,6 +22,7 @@ local FontsList = require "widget.fontslist"
 local FontDialog = require "widget.fontdialog"
 local KeybindDialog = require "widget.keybinddialog"
 local MessageBox = require "widget.messagebox"
+local unpack = table.unpack or unpack
 
 local function root_widget(context, floating)
   local root = Widget(nil, floating or false)

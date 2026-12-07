@@ -114,7 +114,7 @@ local function setup(native)
     }, { __index = system })
   }, { __index = _G })
   local chunk = assert(loadfile(DATADIR .. "/plugins/findfile.lua", "t", env))
-  if setfenv then setfenv(chunk, env) end
+  if _VERSION == "Lua 5.1" then setfenv(chunk, env) end
   chunk()
   state.core, state.config = core, config.plugins.findfile
   function state:start() self.commands["core:find-file"]() end

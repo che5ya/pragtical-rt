@@ -37,7 +37,7 @@ local function setup(failure)
     end }
   }, { __index = _G })
   local chunk = assert(loadfile(DATADIR .. "/core/storage.lua", "t", env))
-  if setfenv then setfenv(chunk, env) end
+  if _VERSION == "Lua 5.1" then setfenv(chunk, env) end
   state.storage = chunk()
   return state
 end

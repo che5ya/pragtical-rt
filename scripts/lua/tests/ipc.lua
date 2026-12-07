@@ -61,7 +61,7 @@ local function session(token, directory_mode)
     }
   }, {__index = _G})
   local chunk = assert(loadfile(DATADIR .. "/plugins/ipc.lua", "t", env))
-  if setfenv then setfenv(chunk, env) end
+  if _VERSION == "Lua 5.1" then setfenv(chunk, env) end
   local ipc = chunk().current()
   function ipc:get_primary_instance() return "primary" end
   function ipc:call_async(destination, name, callback, path, options)

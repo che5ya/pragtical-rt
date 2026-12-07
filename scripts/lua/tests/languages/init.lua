@@ -42,7 +42,6 @@ local function deep_copy(value, seen)
 end
 
 local function load_lua_tokenizer()
-  local chunk = assert(loadfile(source_file("data/core/tokenizer.lua")))
   local env = setmetatable({}, { __index = _G })
   env.require = function(name)
     if name == "tokenizer" then
@@ -55,7 +54,8 @@ local function load_lua_tokenizer()
     end
     return require(name)
   end
-  setfenv(chunk, env)
+  local chunk = assert(loadfile(source_file("data/core/tokenizer.lua"), "t", env))
+  if _VERSION == "Lua 5.1" then setfenv(chunk, env) end
   return chunk()
 end
 

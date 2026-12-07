@@ -2,7 +2,7 @@ local test = require "core.test"
 
 local function load_module(path, env)
   local chunk = assert(loadfile(DATADIR .. "/" .. path, "t", env))
-  if setfenv then setfenv(chunk, env) end
+  if _VERSION == "Lua 5.1" then setfenv(chunk, env) end
   return chunk()
 end
 

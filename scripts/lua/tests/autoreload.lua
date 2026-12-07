@@ -45,7 +45,7 @@ local function setup()
     end }
   }, { __index = _G })
   local chunk = assert(loadfile(DATADIR .. "/plugins/autoreload.lua", "t", env))
-  if setfenv then setfenv(chunk, env) end
+  if _VERSION == "Lua 5.1" then setfenv(chunk, env) end
   chunk()
   local function resume(thread)
     local ok, err = coroutine.resume(thread)

@@ -41,7 +41,7 @@ local function startup(options)
   env._G = env
   local path = DATADIR .. "/core/start.lua"
   local chunk = assert(loadfile(path, "t", env))
-  if setfenv then setfenv(chunk, env) end
+  if _VERSION == "Lua 5.1" then setfenv(chunk, env) end
   chunk()
   return variables.PRAGTICAL_RENDERER, reads, changes
 end

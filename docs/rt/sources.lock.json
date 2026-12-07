@@ -389,5 +389,13 @@
     "subprojects/ppm/subprojects/packagefiles/lua/meson.build": "5e8af6a66b699a25a4242654b78d2ae6313bcca6ccf9365ff386733602554ac2",
     "subprojects/ppm/subprojects/packagefiles/lua/meson_options.txt": "66501677318a73c5de0e7c34a2becc4be0f9f4adc083d431a5c334e131c257bc",
     "subprojects/ppm/subprojects/packagefiles/mbedtls/meson.build": "15aea172dd3dcd83393d1568214ff0e0fbdfa22408b5a3da5320e033cb7dd4cb"
+  },
+  "ca_bundle": {
+    "package": "ca-certificates",
+    "version": "20250419+deb13u1",
+    "url": "https://deb.debian.org/debian/pool/main/c/ca-certificates/ca-certificates_20250419+deb13u1_all.deb",
+    "sha256": "c10585ac22c7f617a73d394eea29ba71d0356f350ae973b19043d1b017f80f54",
+    "path_in_package": "usr/share/ca-certificates/mozilla",
+    "provenance": "Debian signed package index; Mozilla public trust roots only"
   }
 }

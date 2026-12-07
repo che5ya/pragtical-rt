@@ -130,5 +130,19 @@ for the pinned inputs.
   finished with exit 1, making the combined result exit 1.
 - The updated runner records every editor command's exit code, treats
   negative Windows exception codes as failures, and skips the manual prompt
-  when the GUI already returned a failure. A LuaJIT editor device fix remains
-  pending.
+  when the GUI already returned a failure. On failure it also queries recent
+  Windows Application Error events for Pragtical.
+
+## LuaJIT editor validation r3
+
+- Kept the C event and timer bindings in the Windows ARM32 LuaJIT editor.
+  Compared the original and alternate bindings in Wine under Cortex-A9 QEMU.
+  Reverting the bindings let failing HTTPS and PPM tests report their errors
+  in one run. A separate HTTPS attempt still hit QEMU's ARM Thumb assertion.
+  The exact Surface RT faulting instruction has not been identified.
+- The downloaded r3 archive passed the standalone VM, FFI and JIT batch and
+  the editor FFI test in Wine. With SDL's dummy display, the editor drew a
+  frame, opened the Korean sample and exited with code 0 while JIT was
+  enabled. Windows RT GUI, HTTPS and PPM remain device checks for LuaJIT.
+- `pragtical-winrt-arm32-luajit-validation-r3.zip` SHA-256
+  `3b7922e1f49d6d84849daa0f733b2fef13329e35bea4ad9c42731485ab30f6b6`.

@@ -34,8 +34,11 @@ if errorlevel 1 goto install_failed
 "%APP%\pragtical.com" --version >> "%REPORT%" 2>&1
 if errorlevel 1 goto install_failed
 echo Running the editor and PPM checks. The HTTPS checks use public endpoints.
-"%APP%\pragtical.com" test "%CD%\evidence\tests" >> "%REPORT%" 2>&1
-if errorlevel 1 set "RESULT=1"
+for %%T in ("%CD%\evidence\tests\*.lua") do (
+  >> "%REPORT%" echo Running %%~nxT...
+  "%APP%\pragtical.com" test "%%~fT" >> "%REPORT%" 2>&1
+  if errorlevel 1 set "RESULT=1"
+)
 
 if "%RT_AI%"=="1" echo In the editor, open Assistant and send a short prompt using your preferred OpenAI sign-in method.
 echo In the editor, open both sample tabs, search for RT_SMOKE_FIND, then type, save and reopen a Korean-named file.

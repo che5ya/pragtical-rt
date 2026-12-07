@@ -60,11 +60,13 @@ end
 
 test.describe("Installed PPM", function()
   test.before_each(function(context)
-    local bundled = config.plugins.plugin_manager
-    context.binary = os.getenv("PRAGTICAL_RT_PPM") or (bundled and bundled.ppm_binary_path)
-    test.not_nil(context.binary, "the editor could not find bundled PPM")
+    local manager = config.plugins.plugin_manager
+    local extension = PLATFORM == "Windows" and ".exe" or ""
+    local bundled = DATADIR .. "/plugins/plugin_manager/ppm." .. ARCH .. extension
+    context.binary = os.getenv("PRAGTICAL_RT_PPM") or (manager and manager.ppm_binary_path) or bundled
+    test.ok(system.get_file_info(context.binary), "PPM executable missing at " .. context.binary)
     context.root = core.temp_filename("-ppm-install")
-    assert(common.mkdirp(context.root .. "/user"))
+    assert(common.mkdirp(context.root .. PATHSEP .. "user"))
   end)
 
   test.after_each(function(context)
@@ -76,8 +78,8 @@ test.describe("Installed PPM", function()
   end)
 
   test.test("Lists, installs, upgrades and removes a local Lua plugin", function(context)
-    local repo = context.root .. "/repo"
-    assert(common.mkdirp(repo .. "/plugins"))
+    local repo = context.root .. PATHSEP .. "repo"
+    assert(common.mkdirp(repo .. PATHSEP .. "plugins"))
     local first = fixture(repo, 1)
     local installed = context.root .. "/user/plugins/" .. plugin .. ".lua"
     run(context, "init", "none")

@@ -231,11 +231,17 @@ for the pinned inputs.
   the device check for the regular installation profile. See the [release
   notes](RELEASE.md) for the package and installation instructions.
 - On 2026-12-08 (KST), the operator's PowerShell SHA-256 for the downloaded ZIP
-  matched the release candidate. The GitHub release is a draft awaiting its
-  ZIP and checksum attachments after the upload endpoint returned HTTP 401.
+  matched the release candidate.
 - `pragtical-rt-3.16.0.2-winrt81-arm32-portable.zip` contains the same editor,
   ARM32 PPM and runtime files as the installer. Its launcher passes the bundled
   CA path to Plugin Manager. Under Wine on Cortex-A9 QEMU, the extracted editor
   loaded LuaJIT FFI, found the bundled CA and wrote a file in its adjacent
   `user` profile. The portable ZIP SHA-256 is
   `a6033823db544758bf5eb8b8eb3492442f8ed4ce59627a861a03f9bded46f979`.
+- Published `rt-3.16.0.2` from `upstream/winrt-arm32` commit `498666fe` on
+  2026-12-08 (KST). The direct asset endpoint returned HTTP 401, so the fork's
+  release asset workflow verified and attached both ZIPs and their SHA-256
+  files. Downloaded all four assets from the public release and confirmed
+  both ZIP checksums and byte equality with the staged files.
+  [Release](https://github.com/che5ya/pragtical-rt/releases/tag/rt-3.16.0.2)
+  · [Workflow run](https://github.com/che5ya/pragtical-rt/actions/runs/47851282536)

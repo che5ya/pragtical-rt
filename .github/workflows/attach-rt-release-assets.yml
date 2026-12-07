@@ -1,0 +1,33 @@
+name: Attach verified Pragtical RT release assets
+on:
+  push:
+    branches:
+      - release-assets/rt-3.16.0.3
+
+permissions:
+  contents: write
+
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+      - name: Verify and attach installer and portable ZIPs
+        working-directory: release-assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag=rt-3.16.0.3
+          installer=pragtical-rt-3.16.0.3-winrt81-arm32.zip
+          portable=pragtical-rt-3.16.0.3-winrt81-arm32-portable.zip
+          sha256sum --check "$installer.sha256" "$portable.sha256"
+          for archive in "$installer" "$portable"; do
+            unzip -tq "$archive"
+            unzip -p "$archive" BUILD-INFO.txt | grep -Fx 'Packaging commit: 2904562c6a5db3c02e269e58495ffafbc4652613'
+          done
+          target=$(git rev-parse HEAD^)
+          test "$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json isDraft,targetCommitish --jq '.isDraft and .targetCommitish == "'"$target"'"')" = true
+          gh release upload "$tag" "$installer" "$installer.sha256" "$portable" "$portable.sha256" --repo "$GITHUB_REPOSITORY"

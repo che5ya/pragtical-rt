@@ -190,3 +190,16 @@ for the pinned inputs.
   The device-validated GUI configuration starts in interpreter mode with FFI
   available. The earlier access violation did not recur during this run, so
   its faulting instruction is still undetermined.
+
+## Optional Assistant via Plugin Manager
+
+- The official Pragtical plugin catalog lists Assistant 0.2.1 for editor
+  versions 3.15.0 and newer. Installed it into an isolated profile with PPM
+  from the official catalog. The installed plugin loaded and built an OpenAI
+  Responses API request in the r4 Windows ARM32 editor under Wine and QEMU.
+  This test used no credentials and sent no request to OpenAI.
+- Stock Assistant's OpenAI provider uses an API key and sends sampling
+  parameters by default. The fork's ChatGPT subscription sign-in and
+  provider compatibility changes are specific to the Assistant edition.
+  [Plugin catalog](https://github.com/pragtical/plugins/blob/master/manifest.json)
+  · [Assistant](https://github.com/pragtical/assistant)

@@ -62,5 +62,34 @@ for the pinned inputs.
   download copy, PE headers and internal hashes. Run
   `Run-Install-Validation.cmd` for one report.
 - The LuaJIT build stops at the Windows ARM32 ABI check. The pinned Windows
-  PE/COFF VM generator lacks a 32-bit ARM backend. See the build details and
-  remaining work in [INSTALL.md](INSTALL.md).
+  PE/COFF VM generator lacks a 32-bit ARM backend. The Thumb-2 candidate below
+  adds a COFF assembly build path.
+
+## 2026-12-07 ARM32 LuaJIT and FFI candidate
+
+- Forward-ported the NuttX Thumb-2 backend to the pinned LuaJIT source
+  `b82d612fe6d4d9901e63cb9fb9d7ddd201b03180`. Built the Windows ARM32 interpreter,
+  hard-float FFI, callback stubs, and native trace generator with the same
+  LLVM-MinGW MSVCRT baseline. Pragtical `3.16.0-jit (git-5ded6472)` links the
+  runtime with Lua 5.2 compatibility and the Windows Unicode I/O wrappers.
+  Build commands and remaining runtime limitations are in [INSTALL.md](INSTALL.md).
+- On QEMU Cortex-A9 under Linux, passed VM, coroutine, protected call, Unicode
+  file, FFI, and native linked-trace checks. On Wine ARM32 under QEMU Cortex-A9,
+  ran the Windows validation batch and got exit 0 from the VM, FFI and JIT
+  stages. The Windows Pragtical CLI reported the expected build version and
+  passed the editor's Win32 FFI export test.
+- Wine's installer run failed at its ShellLink COM registration. The combined
+  HTTPS and PPM tests did not complete in Wine. The HTTPS fixture received an
+  error with Lua 5.4 and with LuaJIT running as an interpreter. QEMU aborted on
+  its ARM Thumb PC alignment assertion during separate JIT-enabled HTTPS and
+  PPM checks. The candidate still needs its full installation, GUI, HTTPS, PPM
+  and uninstall run on Surface RT.
+- Both archives target Windows 6.3 PE32 ARMNT. Run
+  `Run-Install-Validation.cmd` to collect the results in one
+  `winrt-install-validation.txt` file. The fixture now resolves bundled PPM
+  without starting the GUI plugin and uses Windows path separators for its
+  temporary directories.
+  - `pragtical-winrt-arm32-luajit-validation.zip` SHA-256
+    `142907fb142f23fd2ed997dd5eee4a228b17819308e8613b6cf34063269fb67e`.
+  - `pragtical-winrt-arm32-install-validation-r2.zip` SHA-256
+    `1e95edefe8a69edc0a179d86662187ebff158d5763f5e7c1caf243bd2e8b76cd`.

@@ -123,6 +123,10 @@ function renderer.set_clip_rect(x, y, w, h)
   ffi.C.rencache_set_clip_rect_ffi(win, x, y, w, h)
 end
 
+-- The FFI event and timer bindings interrupted Windows ARM32 tests under
+-- emulation. Use the existing C bindings pending device validation.
+if PLATFORM == "Windows" and ARCH == "arm-windows" then return end
+
 system.sleep_lua = system.sleep
 system.sleep = ffi.C.system_sleep_ffi
 

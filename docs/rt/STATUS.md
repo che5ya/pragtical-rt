@@ -114,3 +114,21 @@ for the pinned inputs.
   on the configured port, archive integrity and all extracted file checksums.
   `pragtical-winrt-arm32-combined-validation-r2.zip` SHA-256
   `375c13c8b952fd2c93407d0fc23ada8a2772eeb1f3b561751634af47be7b2f72`.
+
+## Surface RT device results for combined validation r2
+
+- The submitted report identifies Windows RT 8.1 (6.3.9600) on ARM. Both
+  editions passed per-user installation, reinstall with profile preservation,
+  and removal with profile preservation.
+- LuaJIT's standalone VM, Korean filename I/O, FFI calls and callback, and JIT
+  traces all passed. The LuaJIT editor GUI exited with `-1073741819`
+  (`0xC0000005`, access violation) before manual validation could be completed.
+  The LuaJIT editor's version and automated test commands printed no results.
+  The r2 runner did not log those commands' individual exit codes.
+- Lua 5.4 passed the editor's verified HTTPS test and both PPM tests. The
+  comparison did not start a GUI. Lua 5.4 finished with exit 0 and LuaJIT
+  finished with exit 1, making the combined result exit 1.
+- The updated runner records every editor command's exit code, treats
+  negative Windows exception codes as failures, and skips the manual prompt
+  when the GUI already returned a failure. A LuaJIT editor device fix remains
+  pending.

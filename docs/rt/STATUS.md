@@ -94,3 +94,18 @@ for the pinned inputs.
     `142907fb142f23fd2ed997dd5eee4a228b17819308e8613b6cf34063269fb67e`.
   - `pragtical-winrt-arm32-install-validation-r2.zip` SHA-256
     `1e95edefe8a69edc0a179d86662187ebff158d5763f5e7c1caf243bd2e8b76cd`.
+
+## 2026-12-07 Combined Surface RT validation
+
+- Packaged the two validation editions with their original ARM32 executables
+  and a shared runner. Run the top-level `Run-Install-Validation.cmd` once. It
+  asks for manual checks in the LuaJIT editor and runs the Lua 5.4 comparison
+  without opening a second editor. Both editions write to the top-level
+  `winrt-install-validation.txt`.
+- The installer remains a physical-device check. Wine ran the standalone
+  LuaJIT stages successfully, hit its existing installer limitation, and
+  continued to the Lua 5.4 comparison. The combined report included both exit
+  statuses. Verified both packaged editions against the input archives and
+  checked the manifest after downloading the combined ZIP.
+- `pragtical-winrt-arm32-combined-validation.zip` SHA-256
+  `ed38df0c389705dfb2e8d8d4b3194d759db645eeadff79136ef6ad94a4f0b711`.

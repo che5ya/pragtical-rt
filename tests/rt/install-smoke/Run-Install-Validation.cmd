@@ -1,8 +1,12 @@
 @echo off
 setlocal DisableDelayedExpansion
 pushd "%~dp0" || exit /b 1
+if not exist "Validation-Profile.cmd" goto profile_failed
+set "RT_PRODUCT="
 call Validation-Profile.cmd
+if not defined RT_PRODUCT goto profile_failed
 set "REPORT=%CD%\winrt-install-validation.txt"
+if defined RT_VALIDATION_REPORT set "REPORT=%RT_VALIDATION_REPORT%"
 set "INSTALL=%LOCALAPPDATA%\%RT_PRODUCT% Validation"
 set "APP=%INSTALL%\app"
 set "PRAGTICAL_USERDIR=%INSTALL%\user"
@@ -10,7 +14,8 @@ set "PPM_CERTS=%APP%\data\cacert.pem"
 set "UNINSTALL=HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\%RT_PRODUCT% Validation"
 set "RESULT=0"
 
-> "%REPORT%" echo %RT_PRODUCT% Windows RT ARM32 installation validation
+if not defined RT_VALIDATION_REPORT type nul > "%REPORT%"
+>> "%REPORT%" echo %RT_PRODUCT% Windows RT ARM32 installation validation
 >> "%REPORT%" ver
 >> "%REPORT%" echo Processor: %PROCESSOR_ARCHITECTURE%
 if exist "evidence\luajit\Run-LuaJIT-Validation.cmd" (
@@ -40,6 +45,10 @@ for %%T in ("%CD%\evidence\tests\*.lua") do (
   if errorlevel 1 set "RESULT=1"
 )
 
+if /i "%~1"=="--automatic" (
+  >> "%REPORT%" echo Manual editor checks skipped for the Lua 5.4 comparison
+  goto remove_validation
+)
 if "%RT_AI%"=="1" echo In the editor, open Assistant and send a short prompt using your preferred OpenAI sign-in method.
 echo In the editor, open both sample tabs, search for RT_SMOKE_FIND, then type, save and reopen a Korean-named file.
 echo Open the Plugin Manager once. Close the editor when finished.
@@ -55,6 +64,8 @@ if "%ERRORLEVEL%"=="1" (
   set "RESULT=1"
 )
 if "%RT_AI%"=="1" call :assistant_result
+
+:remove_validation
 start "" /wait setup.exe --remove-test
 if errorlevel 1 goto remove_failed
 if exist "%APP%\pragtical.exe" goto remove_failed
@@ -63,7 +74,6 @@ if not errorlevel 1 goto remove_failed
 findstr /x /c:"Pragtical validation profile" "%PRAGTICAL_USERDIR%\validation-marker.txt" >> "%REPORT%" 2>&1
 if errorlevel 1 goto remove_failed
 >> "%REPORT%" echo PASS validation copy removed and profile retained
->> "%REPORT%" echo Validation exit: %RESULT%
 goto finish
 
 :assistant_result
@@ -89,7 +99,13 @@ goto finish
 set "RESULT=1"
 
 :finish
-echo Report: "%REPORT%"
-pause
+>> "%REPORT%" echo Validation exit: %RESULT%
+if not defined RT_VALIDATION_REPORT echo Report: "%REPORT%"
+if /i not "%~1"=="--automatic" if /i not "%~1"=="--no-pause" pause
 popd
 exit /b %RESULT%
+
+:profile_failed
+echo Could not load "%CD%\Validation-Profile.cmd".
+popd
+exit /b 1

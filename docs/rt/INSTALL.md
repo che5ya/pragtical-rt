@@ -85,3 +85,21 @@ Surface RT에서는 후보 ZIP의 `Run-Install-Validation.cmd`를 한 번 실행
 이 후보는 Windows ARM용 네이티브 예외 언와인딩과 LuaJIT 프로파일러를 비활성화한다.
 Lua의 `pcall`과 코루틴은 별도로 검증했다. Surface RT의 실행 결과와 지원 범위는
 [STATUS.md](STATUS.md)에 기록한다.
+
+## Surface RT에서 두 런타임을 한 번에 검증
+
+두 검증 ZIP이 있으면 다음 명령으로 두 설치본을 하나로 묶을 수 있다.
+편집기 바이너리, 런타임과 PPM은 각 입력 ZIP에서 가져온다.
+
+```sh
+scripts/rt/package-combined-validation.sh \
+  build-rt-smoke/pragtical-winrt-arm32-luajit-validation.zip \
+  build-rt-smoke/pragtical-winrt-arm32-install-validation.zip \
+  build-rt-smoke/pragtical-winrt-arm32-combined-validation.zip
+```
+
+Surface RT에서 통합 ZIP 전체를 풀고 최상위 `Run-Install-Validation.cmd`를
+실행한다. LuaJIT 편집기에서 한 번만 한글 입력, 저장, 검색과 Plugin Manager를
+확인한다. 이어 Lua 5.4 설치, HTTPS, PPM과 제거는 자동으로 검사한다.
+LuaJIT 단계에서 실패가 보고되어도 Lua 5.4 비교를 계속한다. 두 결과는 최상위
+`winrt-install-validation.txt`에 기록한다.

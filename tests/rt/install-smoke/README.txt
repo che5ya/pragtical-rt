@@ -1,0 +1,19 @@
+Pragtical Windows RT 8.1 ARM32 installer validation
+
+1. Extract the entire ZIP to a new directory on the Surface RT.
+2. Run Run-Install-Validation.cmd once. It installs a separate Validation
+   copy under LocalAppData, checks reinstall and user profile preservation,
+   then tests the packaged PPM and the editor's HTTPS connection.
+3. When the editor opens, open sample.txt and second.txt. Search for
+   RT_SMOKE_FIND. Type a Korean line, save under a Korean filename and
+   reopen it. Open the Plugin Manager and close the editor when finished.
+   The OpenAI edition also asks for one Assistant reply if you have access.
+   Enter credentials only in the app. The report records your Y/N/S result.
+4. Keep winrt-install-validation.txt. The runner removes the validation app
+   and keeps the validation profile. setup.exe by itself uses the normal
+   per-user install path and adds a Start menu and uninstall entry.
+
+The Windows RT device needs support for third-party ARM32 desktop apps.
+The package uses Lua 5.4. Windows ARM32 LuaJIT and FFI are pending.
+The two network checks download a small public file. The local PPM fixture
+checks work offline. Do not run the installer or validator as administrator.

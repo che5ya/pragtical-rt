@@ -109,3 +109,8 @@ for the pinned inputs.
   checked the manifest after downloading the combined ZIP.
 - `pragtical-winrt-arm32-combined-validation.zip` SHA-256
   `ed38df0c389705dfb2e8d8d4b3194d759db645eeadff79136ef6ad94a4f0b711`.
+- Rebuilt the combined download after the Cloud preview returned 503.
+  The rebuilt archive has the same per-file manifest. Verified HTTP delivery
+  on the configured port, archive integrity and all extracted file checksums.
+  `pragtical-winrt-arm32-combined-validation-r2.zip` SHA-256
+  `375c13c8b952fd2c93407d0fc23ada8a2772eeb1f3b561751634af47be7b2f72`.

@@ -160,3 +160,18 @@ for the pinned inputs.
   HTTPS test with native trace compilation enabled. A validation-only
   access-violation logger records the faulting image or memory region and
   instruction address directly in the report.
+
+## LuaJIT editor validation r4
+
+- Rebuilt both ARM32 launchers and verified the downloaded archive. In Wine
+  under Cortex-A9 QEMU, standalone VM, FFI and native trace checks passed.
+  The editor and a worker passed their FFI checks in both interpreter and
+  native trace modes. Verified loopback HTTPS also passed in both modes.
+  The SDL dummy display rendered a first editor frame and opened the Korean
+  sample in interpreter mode.
+- An ARM32 probe confirmed that the new logger records the module, relative
+  offset and instruction address for a deliberately raised access violation.
+  The fallback editor and native-JIT HTTPS comparison still need a Surface RT
+  run against the actual driver and public endpoint.
+- `pragtical-winrt-arm32-luajit-validation-r4.zip` SHA-256
+  `95516627111d8a44b29892fb06e8e64951d764c623a4b7251431985143c021be`.

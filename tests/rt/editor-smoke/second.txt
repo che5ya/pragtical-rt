@@ -1,0 +1,2 @@
+Second tab fixture
+RT_SMOKE_FIND

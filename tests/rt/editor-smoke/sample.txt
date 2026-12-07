@@ -1,0 +1,3 @@
+Pragtical RT editor smoke fixture
+한글 표시와 입력을 확인합니다.
+RT_SMOKE_FIND

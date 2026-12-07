@@ -3,8 +3,8 @@
 set -euo pipefail
 export LC_ALL=C
 
-if [[ $# != 4 && $# != 5 ]]; then
-  echo 'Usage: package-arm32-install.sh TOOLCHAIN BUILD CA_CERTIFICATES_DEB OUTPUT_ZIP [RT_RELEASE_ZIP]' >&2
+if [[ $# != 4 && $# != 5 && ! ( $# == 6 && $5 == --luajit ) ]]; then
+  echo 'Usage: package-arm32-install.sh TOOLCHAIN BUILD CA_CERTIFICATES_DEB OUTPUT_ZIP [RT_RELEASE_ZIP | --luajit RUNTIME_DIR]' >&2
   exit 2
 fi
 repo=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
@@ -15,21 +15,29 @@ output=$(realpath -m "$4")
 fixture="$repo/tests/rt/install-smoke"
 product='Pragtical WinRT'
 ai=0
+jit=0
 if [[ $# == 5 ]]; then
   release=$(realpath "$5")
   product='Pragtical RT'
   ai=1
+elif [[ $# == 6 ]]; then
+  luajit=$(realpath "$6")
+  product='Pragtical WinRT LuaJIT'
+  jit=1
 fi
-source_dir=$(python3 - "$build" <<'PY'
+source_dir=$(python3 - "$build" "$jit" <<'PY'
 import json
 from pathlib import Path
 import sys
 
 info = Path(sys.argv[1], 'meson-info')
 options = {o['name']: o['value'] for o in json.loads((info / 'intro-buildoptions.json').read_text())}
-for name, value in {'jit': False, 'net': True, 'ppm': True, 'renderer_backend': 'surface'}.items():
+jit = sys.argv[2] == '1'
+for name, value in {'jit': jit, 'net': True, 'ppm': True, 'renderer_backend': 'surface'}.items():
     if options.get(name) != value:
         raise SystemExit(f'Installer requires {name}={value}')
+if jit and not options.get('use_system_lua'):
+    raise SystemExit('LuaJIT installer requires the Windows RT Thumb-2 runtime')
 print(json.loads((info / 'meson-info.json').read_text())['directories']['source'])
 PY
 )
@@ -80,6 +88,29 @@ if (( ai )); then
   cp "$repo/tests/rt/openai-probe/openai-tls.lua" "$evidence/tests/"
 fi
 
+runtime='Lua 5.4'
+if (( jit )); then
+  runtime='LuaJIT 2.1 (ARM32 Thumb-2 validation candidate)'
+  jit_fixture="$repo/tests/rt/luajit-smoke"
+  mkdir -p "$evidence/luajit" "$payload/data/jit"
+  cp "$luajit/share/luajit/jit/"*.lua "$payload/data/jit/"
+  cp -R "$luajit/share/luajit/jit" "$evidence/luajit/"
+  cp "$luajit/bin/luajit.exe" "$evidence/luajit/"
+  cp "$luajit/share/luajit/LICENSE.txt" "$payload/LICENSES/LuaJIT.txt"
+  cp "$luajit/share/luajit/Unicode-Wrappers.txt" "$payload/LICENSES/LuaJIT-Unicode-Wrappers.txt"
+  cp "$jit_fixture/"{vm,ffi,trace}.lua "$evidence/luajit/"
+  cp "$jit_fixture/editor.lua" "$evidence/tests/luajit.lua"
+  sed 's/$/\r/' "$jit_fixture/Run-LuaJIT-Validation.cmd" > "$evidence/luajit/Run-LuaJIT-Validation.cmd"
+  "$bin/armv7-w64-mingw32-clang" -std=c11 -O2 -Wall -Wextra -Werror -shared -static \
+    -mcpu=cortex-a9 -mfpu=vfpv3-d16 -mthumb -D_WIN32_WINNT=0x0603 -DWINVER=0x0603 \
+    -Wl,--major-os-version,6,--minor-os-version,3,--major-subsystem-version,6,--minor-subsystem-version,3 \
+    "$jit_fixture/fixture.c" -o "$evidence/luajit/ffi-fixture.dll"
+  for launcher in "$payload/pragtical.exe" "$payload/pragtical.com"; do
+    "$bin/llvm-readobj" --coff-exports "$launcher" > "$evidence/${launcher##*/}.exports.txt"
+    grep -Fq 'Name: system_get_time_ffi' "$evidence/${launcher##*/}.exports.txt"
+  done
+fi
+
 cp "$repo/LICENSE" "$payload/LICENSES/Pragtical.txt"
 cp "$bin/../LICENSE.TXT" "$payload/LICENSES/LLVM.txt"
 cp "$bin"/../armv7-w64-mingw32/share/mingw32/COPYING*.txt "$payload/LICENSES/"
@@ -123,6 +154,10 @@ sed -n '1,/^#define LUA_BITOP_VERSION/{/^#define LUA_BITOP_VERSION/d;p;}' \
 
 ppm='data/plugins/plugin_manager/ppm.arm-windows.exe'
 declare -A binaries=( [setup.exe]=GUI [payload/pragtical.exe]=GUI [payload/pragtical.com]=CUI [payload/$ppm]=CUI )
+if (( jit )); then
+  binaries[evidence/luajit/ffi-fixture.dll]=GUI
+  binaries[evidence/luajit/luajit.exe]=CUI
+fi
 for file in "${!binaries[@]}"; do
   "$bin/llvm-strip" --strip-debug "$stage/$file"
   report="$evidence/${file##*/}.pe.txt"
@@ -134,16 +169,23 @@ for file in "${!binaries[@]}"; do
   grep -Fq 'MajorSubsystemVersion: 6' "$report"
   grep -Fq 'MinorSubsystemVersion: 3' "$report"
   grep -Fq "Subsystem: IMAGE_SUBSYSTEM_WINDOWS_${binaries[$file]}" "$report"
+  if [[ $file == *.dll ]]; then
+    grep -Fq 'IMAGE_FILE_DLL' "$report"
+  fi
 done
 mapfile -t executables < <(find "$stage" -type f \( -iname '*.exe' -o -iname '*.com' -o -iname '*.dll' \) -printf '%P\n' | sort)
-[[ "${executables[*]}" == "payload/$ppm payload/pragtical.com payload/pragtical.exe setup.exe" ]]
+mapfile -t expected < <(printf '%s\n' "${!binaries[@]}" | sort)
+[[ "${executables[*]}" == "${expected[*]}" ]]
 test -f "$payload/data/core/http.lua"
 test -f "$payload/data/core/websocket.lua"
 test -f "$payload/data/plugins/plugin_manager/init.lua"
 {
   printf 'Packaging commit: %s\n' "$(git -C "$repo" rev-parse HEAD)"
   sed -n 's/^VERSION = /Editor version: /p' "$payload/data/core/start.lua"
-  printf 'Edition: %s\nRuntime: Lua 5.4\nNetwork: enabled with verified TLS\nPPM: v2.0.0 (arm-windows)\n' "$product"
+  printf 'Edition: %s\nRuntime: %s\nNetwork: enabled with verified TLS\nPPM: v2.0.0 (arm-windows)\n' "$product" "$runtime"
+  if (( jit )); then
+    printf 'LuaJIT source: %s\n' "$(cat "$luajit/share/luajit/SOURCE.txt")"
+  fi
   printf 'Trust source: Debian ca-certificates %s\nTrust archive SHA-256: %s\n' "$ca_version" "$ca_digest"
 } > "$evidence/BUILD-INFO.txt"
 (

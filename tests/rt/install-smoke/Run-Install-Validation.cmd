@@ -13,6 +13,11 @@ set "RESULT=0"
 > "%REPORT%" echo %RT_PRODUCT% Windows RT ARM32 installation validation
 >> "%REPORT%" ver
 >> "%REPORT%" echo Processor: %PROCESSOR_ARCHITECTURE%
+if exist "evidence\luajit\Run-LuaJIT-Validation.cmd" (
+  call "evidence\luajit\Run-LuaJIT-Validation.cmd" --no-pause
+  if errorlevel 1 set "RESULT=1"
+  type "evidence\luajit\winrt-luajit-validation.txt" >> "%REPORT%" 2>&1
+)
 echo Installing a separate validation copy...
 start "" /wait setup.exe --install-test
 if errorlevel 1 goto install_failed

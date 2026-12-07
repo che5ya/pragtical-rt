@@ -5,3 +5,4 @@
 winlib/*  linguist-vendored
 src/lib/* linguist-vendored
 resources/icons/icon.inl linguist-vendored
+patches/rt/luajit-winrt-thumb2.patch -whitespace linguist-vendored

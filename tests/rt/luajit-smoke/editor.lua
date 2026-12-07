@@ -1,0 +1,12 @@
+-- SPDX-License-Identifier: MIT
+local test = require "core.test"
+
+test.test("Editor runs LuaJIT and resolves its Win32 FFI exports", function()
+  test.equal(jit.os, "Windows")
+  test.equal(jit.arch, "armv7m")
+  local ffi = require "ffi"
+  ffi.cdef "double system_get_time_ffi(void);"
+  local start = ffi.C.system_get_time_ffi()
+  test.ok(start >= 0)
+  test.ok(ffi.C.system_get_time_ffi() >= start)
+end)

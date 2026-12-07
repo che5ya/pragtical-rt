@@ -41,13 +41,47 @@ ChatGPT 및 Cursor 공급자는 현재 작업 트리에서 포함한다.
 PPM의 검색·설치·업데이트·삭제는 함께 제공한 로컬 플러그인으로 검사한다.
 실행 결과는 `winrt-install-validation.txt`에 기록한다.
 
-## LuaJIT·FFI 상태
+## LuaJIT 설치 후보 빌드
 
-고정 LuaJIT `b82d612fe6d4d9901e63cb9fb9d7ddd201b03180`로 위 구성의
-`-Djit=true` 교차 빌드를 재현하면 Meson의 `LUAJIT_TARGET` 검사에서 실패한다.
-컴파일러의 실제 오류는 `lj_arch.h`의 `Only ARM EABI or iOS 3.0+ ABI is supported`다.
-Windows용 `host/buildvm_peobj.c`의 대상은 x86, x64, ARM64다. Windows ARM32의
-Thumb-2 VM, PE/COFF 재배치, 예외 처리와 FFI 호출·콜백을 구현 및 검증해야 한다.
-현재 검증 ZIP은 Lua 5.4 실행 파일을 포함한다.
-
+Windows RT용 Thumb-2 VM, FFI와 JIT를 포함하는 별도 설치 후보를 만들 수 있다.
+LuaJIT의 고정 리비전은 `b82d612fe6d4d9901e63cb9fb9d7ddd201b03180`이다.
+패치는 Jernej Turnsek의 NuttX용 Thumb-2 백엔드를 이 리비전에 맞게 이식하고,
+Windows ARM32용 COFF 어셈블리, ARMv7 VFP 명령과 FFI 콜백을 적용한다.
+Pragtical에서 사용하는 Lua 5.2 호환 설정과 Windows UTF-8 래퍼도 함께 빌드한다.
 [고정 LuaJIT 소스](https://github.com/LuaJIT/LuaJIT/tree/b82d612fe6d4d9901e63cb9fb9d7ddd201b03180)
+· [NuttX 포팅 소스](https://github.com/apache/nuttx-apps/pull/1658)
+
+LuaJIT VM 생성기는 대상과 같은 32비트 자료구조 오프셋을 계산해야 한다. 다음
+명령은 Linux ARM hard-float로 생성기를 빌드하고 Cortex-A9 QEMU에서 실행한다.
+GNU Make, Linux용 C 컴파일러, `arm-linux-gnueabihf-gcc`, `qemu-arm`,
+ARM hard-float 라이브러리 경로와 기존 LLVM-MinGW가 필요하다. Meson이 만든
+`subprojects/luajit` 체크아웃에 필요한 리비전이 있을 경우 두 번째 인자로
+사용할 수 있다.
+
+```sh
+toolchain=$(scripts/rt/bootstrap-toolchain.sh)
+git clone --branch v2.1 https://github.com/LuaJIT/LuaJIT /path/to/luajit
+scripts/rt/build-luajit-thumb.sh "$toolchain" /path/to/luajit \
+  arm-linux-gnueabihf-gcc qemu-arm /usr/arm-linux-gnueabihf build-luajit-rt
+
+export PATH="$toolchain/bin:$PATH"
+unset CFLAGS CXXFLAGS LDFLAGS PKG_CONFIG_PATH CMAKE_PREFIX_PATH
+meson setup build-install-rt-jit --cross-file toolchains/windows-rt-armv7.ini \
+  --cross-file build-luajit-rt/meson.ini --wrap-mode=forcefallback \
+  --buildtype=debugoptimized -Dportable=true -Djit=true -Duse_system_lua=true \
+  -Drenderer_backend=surface -Dnet=true -Dppm=true -Dopus:rtcd=disabled
+meson compile -C build-install-rt-jit
+scripts/rt/package-arm32-install.sh "$toolchain" build-install-rt-jit \
+  /path/to/ca-certificates_20250419+deb13u1_all.deb \
+  build-rt-smoke/pragtical-winrt-arm32-luajit-validation.zip --luajit build-luajit-rt
+```
+
+Surface RT에서는 후보 ZIP의 `Run-Install-Validation.cmd`를 한 번 실행한다.
+독립 LuaJIT VM, 한글 파일명, FFI 인자·반환·콜백, JIT 루프와 분기를 검사한
+후 편집기 및 PPM 검증으로 넘어간다. 편집기에서 한글 입력과 검색을 확인하고
+종료하면 제거까지 검사한다. 결과는 `winrt-install-validation.txt` 한 파일에
+모인다. LuaJIT 후보는 Lua 5.4 사본과 다른 앱 이름 및 프로필을 사용한다.
+
+이 후보는 Windows ARM용 네이티브 예외 언와인딩과 LuaJIT 프로파일러를 비활성화한다.
+Lua의 `pcall`과 코루틴은 별도로 검증했다. Surface RT의 실행 결과와 지원 범위는
+[STATUS.md](STATUS.md)에 기록한다.

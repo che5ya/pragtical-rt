@@ -14,6 +14,7 @@ Pragtical Windows RT 8.1 ARM32 installer validation
    per-user install path and adds a Start menu and uninstall entry.
 
 The Windows RT device needs support for third-party ARM32 desktop apps.
-The package uses Lua 5.4. Windows ARM32 LuaJIT and FFI are pending.
+See evidence/BUILD-INFO.txt for the editor runtime. The LuaJIT candidate
+also checks the VM, FFI and JIT with bundled fixtures before installation.
 The two network checks download a small public file. The local PPM fixture
 checks work offline. Do not run the installer or validator as administrator.

@@ -57,7 +57,7 @@ if get_option('jit')
             default_options: ['default_library=static', 'data_dir='+pragtical_datadir]
         ).get_variable('luajit_dep')
     else
-        luajit_dep = dependency('luajit', required : false,
+        luajit_dep = dependency('luajit', required : false, allow_fallback : false,
             default_options: ['default_library=static']
         )
     endif

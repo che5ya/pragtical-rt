@@ -16,5 +16,8 @@ Pragtical Windows RT 8.1 ARM32 installer validation
 The Windows RT device needs support for third-party ARM32 desktop apps.
 See evidence/BUILD-INFO.txt for the editor runtime. The LuaJIT candidate
 also checks the VM, FFI and JIT with bundled fixtures before installation.
-The two network checks download a small public file. The local PPM fixture
+Its editor uses the LuaJIT interpreter and FFI for the main run. The runner
+then repeats only the editor HTTPS check with native trace compilation
+enabled and records its separate exit code and any access violation.
+The network checks download small public files. The local PPM fixture
 checks work offline. Do not run the installer or validator as administrator.

@@ -1,5 +1,11 @@
 #include "api.h"
 
+#if defined(LUA_JIT) && defined(_WIN32) && (defined(__arm__) || defined(_M_ARM))
+  #include <luajit.h>
+  #include <stdlib.h>
+  #include <string.h>
+#endif
+
 int luaopen_system(lua_State *L);
 int luaopen_renderer(lua_State *L);
 int luaopen_renwindow(lua_State *L);
@@ -74,6 +80,16 @@ static const luaL_Reg libs[] = {
 
 #undef LUA53_COMPATIBILITY
 #undef LUABIT_COMPATIBILITY
+
+void api_open_lua_libs(lua_State *L) {
+  luaL_openlibs(L);
+#if defined(LUA_JIT) && defined(_WIN32) && (defined(__arm__) || defined(_M_ARM))
+  /* Keep LuaJIT and FFI available while native editor traces are investigated. */
+  const char *native_jit = getenv("PRAGTICAL_WINRT_JIT");
+  if (!native_jit || strcmp(native_jit, "1") != 0)
+    luaJIT_setmode(L, 0, LUAJIT_MODE_ENGINE | LUAJIT_MODE_OFF);
+#endif
+}
 
 void api_load_libs(lua_State *L) {
   for (int i = 0; libs[i].name; i++)

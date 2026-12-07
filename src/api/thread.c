@@ -515,7 +515,7 @@ static int f_thread_create(lua_State *L)
     goto failure;
   }
   register_session(thread->L, session, false);
-  luaL_openlibs(thread->L);
+  api_open_lua_libs(thread->L);
 
   ret = threadDump(L, thread->L, 2);
 

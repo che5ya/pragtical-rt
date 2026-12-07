@@ -20,6 +20,57 @@
   #include <sys/sysctl.h>
 #endif
 
+#if defined(LUA_JIT) && defined(_WIN32) && (defined(__arm__) || defined(_M_ARM))
+static WCHAR winrt_crash_log[2048];
+
+static LONG CALLBACK winrt_log_access_violation(EXCEPTION_POINTERS *exception) {
+  static LONG recorded;
+  const EXCEPTION_RECORD *record = exception->ExceptionRecord;
+  if (record->ExceptionCode != EXCEPTION_ACCESS_VIOLATION ||
+      InterlockedCompareExchange(&recorded, 1, 0))
+    return EXCEPTION_CONTINUE_SEARCH;
+
+  MEMORY_BASIC_INFORMATION memory = {0};
+  VirtualQuery(record->ExceptionAddress, &memory, sizeof(memory));
+  char module[MAX_PATH * 3] = "<no image>";
+  if (memory.Type == MEM_IMAGE) {
+    WCHAR path[MAX_PATH];
+    DWORD length = GetModuleFileNameW((HMODULE)memory.AllocationBase, path, MAX_PATH);
+    if (length && length < MAX_PATH) {
+      const WCHAR *filename = path;
+      for (DWORD i = 0; i < length; i++)
+        if (path[i] == L'\\') filename = path + i + 1;
+      WideCharToMultiByte(CP_UTF8, 0, filename, -1, module, sizeof(module), NULL, NULL);
+    }
+  }
+
+  HANDLE file = CreateFileW(winrt_crash_log, FILE_APPEND_DATA,
+    FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+  if (file != INVALID_HANDLE_VALUE) {
+    char line[sizeof(module) + 256];
+    DWORD written;
+    int length = snprintf(line, sizeof(line),
+      "WinRT access violation pid=%lu pc=0x%08lx lr=0x%08lx module=%s rva=0x%08lx memory_type=0x%08lx protect=0x%08lx\r\n",
+      (unsigned long)GetCurrentProcessId(), (unsigned long)exception->ContextRecord->Pc,
+      (unsigned long)exception->ContextRecord->Lr, module,
+      memory.AllocationBase ?
+        (unsigned long)((uintptr_t)record->ExceptionAddress - (uintptr_t)memory.AllocationBase) : 0UL,
+      (unsigned long)memory.Type, (unsigned long)memory.Protect);
+    if (length > 0 && (size_t)length < sizeof(line))
+      WriteFile(file, line, (DWORD)length, &written, NULL);
+    CloseHandle(file);
+  }
+  return EXCEPTION_CONTINUE_SEARCH;
+}
+
+static void winrt_enable_crash_log(void) {
+  DWORD length = GetEnvironmentVariableW(L"PRAGTICAL_WINRT_CRASH_LOG",
+    winrt_crash_log, SDL_arraysize(winrt_crash_log));
+  if (length && length < SDL_arraysize(winrt_crash_log))
+    AddVectoredExceptionHandler(1, winrt_log_access_violation);
+}
+#endif
+
 static void get_exe_filename(char *buf, int sz) {
 #if _WIN32
   int len;
@@ -215,7 +266,7 @@ static const char *init_code =
 /* (Re-)create a Lua interpreter and run the init code. */
 static bool init_lua_state(AppState *app) {
   app->L = luaL_newstate();
-  luaL_openlibs(app->L);
+  api_open_lua_libs(app->L);
   api_load_libs(app->L);
 
   lua_newtable(app->L);
@@ -302,6 +353,9 @@ static void call_core_on_error(lua_State *L, const char *errmsg) {
 
 
 SDL_AppResult SDL_AppInit(void **appstate, int argc, char *argv[]) {
+#if defined(LUA_JIT) && defined(_WIN32) && (defined(__arm__) || defined(_M_ARM))
+  winrt_enable_crash_log();
+#endif
 #ifndef _WIN32
   signal(SIGPIPE, SIG_IGN);
 #endif

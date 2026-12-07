@@ -4,7 +4,7 @@ local test = require "core.test"
 test.test("Editor runs LuaJIT and resolves its Win32 FFI exports", function()
   test.equal(jit.os, "Windows")
   test.equal(jit.arch, "armv7m")
-  test.ok(jit.status(), "expected native trace compilation to be enabled")
+  test.equal(jit.status(), os.getenv("PRAGTICAL_WINRT_JIT") == "1")
   test.equal(type(system.get_time), "function", "expected the native Lua timer binding")
   test.equal(type(system.sleep), "function", "expected the native Lua sleep binding")
   test.equal(type(system.wait_event_lua), "nil", "unexpected FFI event override")

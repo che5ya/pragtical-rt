@@ -146,3 +146,17 @@ for the pinned inputs.
   enabled. Windows RT GUI, HTTPS and PPM remain device checks for LuaJIT.
 - `pragtical-winrt-arm32-luajit-validation-r3.zip` SHA-256
   `3b7922e1f49d6d84849daa0f733b2fef13329e35bea4ad9c42731485ab30f6b6`.
+
+## Surface RT device results for LuaJIT validation r3
+
+- Surface RT passed the standalone LuaJIT VM, FFI and native trace checks,
+  as well as editor version, its in-process FFI test, both PPM tests, and the
+  installer, reinstall and removal checks.
+- The editor's HTTPS test and GUI each exited with `-1073741819`
+  (`0xC0000005`). No matching Windows Application Error event was returned.
+  PPM completed its own verified HTTPS request successfully on the same device.
+- The Windows ARM32 editor now starts its LuaJIT states in interpreter mode.
+  FFI remains available. The validation runner separately repeats the editor
+  HTTPS test with native trace compilation enabled. A validation-only
+  access-violation logger records the faulting image or memory region and
+  instruction address directly in the report.

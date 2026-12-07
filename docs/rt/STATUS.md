@@ -46,3 +46,21 @@ for the pinned inputs.
   and two tabs, handled Korean text entry and a Unicode filename through
   save and reopen, and found two project search matches. A device run of the
   package built from this branch is pending.
+
+## 2026-12-07 ARM32 installer and PPM validation
+
+- Added verified TLS and the Lua 5.4 build of the editor with `net=true` and
+  `ppm=true`. The native per-user installer, both editor launchers, and
+  `ppm.arm-windows.exe` linked as PE32 ARMNT targeting Windows 6.3.
+- Linux passed the PPM local plugin search, install, upgrade and uninstall
+  check plus an HTTPS download against a loopback TLS fixture with a trusted
+  certificate. The editor passed six loopback TLS checks. Surface RT
+  installation, Start menu and uninstall behavior, and public HTTPS remain
+  device checks.
+- `pragtical-winrt-arm32-install-validation.zip` SHA-256 is
+  `4201dd080c0edce58620fae9ce02a8d9bdb45cb1e879fc8fb3fda5cf85966b8b`. Verified the
+  download copy, PE headers and internal hashes. Run
+  `Run-Install-Validation.cmd` for one report.
+- The LuaJIT build stops at the Windows ARM32 ABI check. The pinned Windows
+  PE/COFF VM generator lacks a 32-bit ARM backend. See the build details and
+  remaining work in [INSTALL.md](INSTALL.md).

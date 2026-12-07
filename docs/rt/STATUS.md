@@ -270,3 +270,12 @@ for the pinned inputs.
   `7b239e4751ee90ae41ec28ba9c19eabf2ad6fc9b29a77f10f19ff9c9423273e7`.
   Portable ZIP SHA-256
   `5fee3bcd37ab4ba389b5a08dc6bb9d800beadc25697ad58800257597e4309436`.
+- Published `rt-3.16.0.3` from `upstream/winrt-arm32` commit `3b694ed0`.
+  Downloaded both ZIPs and their checksum files from the public release,
+  verified both SHA-256 checksums and matched all four assets byte for byte
+  against the verified files. [Release](https://github.com/che5ya/pragtical-rt/releases/tag/rt-3.16.0.3)
+  · [Workflow run](https://github.com/che5ya/pragtical-rt/actions/runs/47855980583)
+
+## Next maintenance task
+
+Apply the next version update on `upstream/winrt-arm32`.

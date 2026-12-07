@@ -82,6 +82,10 @@ Surface RT에서는 후보 ZIP의 `Run-Install-Validation.cmd`를 한 번 실행
 종료하면 제거까지 검사한다. 결과는 `winrt-install-validation.txt` 한 파일에
 모인다. LuaJIT 후보는 Lua 5.4 사본과 다른 앱 이름 및 프로필을 사용한다.
 
+Windows ARM32 편집기는 LuaJIT 인터프리터 모드로 시작하고 FFI를 사용할 수
+있다. 검증 배치는 편집기의 HTTPS 검사를 네이티브 JIT 모드에서도 별도로
+실행한다. r4는 Surface RT에서 기본 편집기와 두 HTTPS 검사를 모두 통과했다.
+
 이 후보는 Windows ARM용 네이티브 예외 언와인딩과 LuaJIT 프로파일러를 비활성화한다.
 Lua의 `pcall`과 코루틴은 별도로 검증했다. Surface RT의 실행 결과와 지원 범위는
 [STATUS.md](STATUS.md)에 기록한다.

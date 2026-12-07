@@ -175,3 +175,18 @@ for the pinned inputs.
   run against the actual driver and public endpoint.
 - `pragtical-winrt-arm32-luajit-validation-r4.zip` SHA-256
   `95516627111d8a44b29892fb06e8e64951d764c623a4b7251431985143c021be`.
+
+## Surface RT device results for LuaJIT validation r4
+
+- The submitted Windows RT 8.1 ARM32 report for
+  `3.16.0-jit (git-d9d03026)` finished with `Validation exit: 0`.
+  Installation, reinstall with profile preservation and removal with profile
+  preservation all passed.
+- Standalone VM, Korean filename I/O, FFI calls and callback, and native JIT
+  traces passed. In the editor's default LuaJIT interpreter mode, its FFI
+  export test, verified public HTTPS and both PPM tests passed. The GUI exited
+  with code 0 and the device operator confirmed the manual editor checks.
+- The separate editor HTTPS comparison with native JIT enabled also passed.
+  The device-validated GUI configuration starts in interpreter mode with FFI
+  available. The earlier access violation did not recur during this run, so
+  its faulting instruction is still undetermined.

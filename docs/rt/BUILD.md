@@ -21,15 +21,15 @@ git worktree add --detach "$baseline/source" "$base"
 cd "$baseline/source"
 meson setup build --wrap-mode=forcefallback --buildtype=debugoptimized -Dportable=true
 python3 "$port_source/scripts/rt/verify-baseline.py" "$PWD"
-meson compile -C build
-meson install -C build --no-rebuild --destdir "$baseline/install"
-SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy "$baseline/install/pragtical" test scripts/lua/tests
+SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy ./scripts/run-local build test scripts/lua/tests
 ```
 
 If a Meson wrap tracks a moving branch, check out its `resolved_commit` from the
 manifest in the resolved subproject before building. The verifier also checks
 downloaded archives and upstream Meson overlay files. In a container whose PID 1
-does not reap child processes, run the tests through `tini -s --`.
+does not reap child processes, run the tests through `tini -s --`. The upstream
+runner uses an ordinary executable layout so startup tests can set their own
+`PRAGTICAL_USERDIR` in child processes.
 
 ## M1: Win32 ABI probes
 

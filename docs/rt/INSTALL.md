@@ -30,8 +30,9 @@ ChatGPT 및 Cursor 공급자는 현재 작업 트리에서 포함한다.
 
 각 ZIP의 `setup.exe`와 `payload`를 같은 폴더에 푼다. `setup.exe`를 직접
 실행하면 일반 설치를 하고, `Run-Install-Validation.cmd`를 실행하면 일반
-설치와 별개인 Validation 사본을 설치한다. 시작 메뉴 바로가기, 앱 제거 항목과
-설치 경로는 `Pragtical WinRT`와 `Pragtical RT`를 구분한다. 호환성 검증에
+설치와 별개인 Validation 사본을 설치한다. Windows RT LuaJIT 일반판은 시작 화면과
+제어판에 `Pragtical`과 원본 아이콘을 표시한다. 기존 사용자 프로필의 위치는 그대로
+사용한다. 호환성 검증에
 기존 사용자의 설정, 인증 정보 또는 프로젝트는 필요하지 않다.
 
 설치기는 앱 파일을 준비한 후 이전 앱 폴더와 교체한다. 사용자 프로필은 별도

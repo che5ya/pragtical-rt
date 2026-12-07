@@ -245,3 +245,27 @@ for the pinned inputs.
   both ZIP checksums and byte equality with the staged files.
   [Release](https://github.com/che5ya/pragtical-rt/releases/tag/rt-3.16.0.2)
   · [Workflow run](https://github.com/che5ya/pragtical-rt/actions/runs/47851282536)
+
+## 3.16.0.3 branding and portable startup candidate
+
+- The LuaJIT installer's Start screen shortcut and Control Panel entry display
+  `Pragtical`. Setup and its maintenance launcher embed the upstream icon, and
+  the shortcut and uninstall entry use that resource. The installed profile and
+  registry key retain the existing product identifier. Upgrade removes the old
+  shortcut when its target matches this installation.
+- The portable archive opens through `pragtical.exe`. Pragtical passes the
+  bundled certificate path to PPM on Windows ARM32 when no certificate override
+  is set, and stores its settings next to the executable in `user`.
+- Cross-compiled and packaged both candidates from `2904562c`. Verified the
+  setup icon resource, both archive checksums, and direct portable GUI startup
+  with certificate inheritance into a child process under Wine and QEMU.
+  After registering Wine's ShellLink class in an isolated prefix, the native
+  setup validation install and removal passed. A test harness that accepts the
+  installer confirmation automatically verified the old-to-new upgrade,
+  shortcut name and icon location, uninstall metadata, profile preservation,
+  reinstall and removal. QEMU emitted Thumb PC alignment diagnostics during
+  that run. The new Start screen appearance has not been observed on Surface RT.
+- Installer ZIP SHA-256
+  `7b239e4751ee90ae41ec28ba9c19eabf2ad6fc9b29a77f10f19ff9c9423273e7`.
+  Portable ZIP SHA-256
+  `5fee3bcd37ab4ba389b5a08dc6bb9d800beadc25697ad58800257597e4309436`.

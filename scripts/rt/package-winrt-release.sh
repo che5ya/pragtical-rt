@@ -3,14 +3,15 @@
 set -euo pipefail
 export LC_ALL=C
 
-if [[ $# != 3 ]]; then
-  echo 'Usage: package-winrt-release.sh VALIDATION_ZIP EXPECTED_SHA256 OUTPUT_ZIP' >&2
+if [[ $# != 3 && ( $# != 4 || ${4-} != --portable ) ]]; then
+  echo 'Usage: package-winrt-release.sh VALIDATION_ZIP EXPECTED_SHA256 OUTPUT_ZIP [--portable]' >&2
   exit 2
 fi
 
 validation=$(realpath "$1")
 expected_hash="$2"
 output=$(realpath -m "$3")
+edition=${4-}
 [[ $output != "$validation" ]]
 actual_hash=$(sha256sum < "$validation")
 if [[ ${actual_hash%% *} != "$expected_hash" ]]; then
@@ -22,7 +23,6 @@ mkdir -p "$(dirname "$output")"
 work=$(mktemp -d "$(dirname "$output")/.rt-release.XXXXXX")
 trap 'rm -rf -- "$work"' EXIT
 stage="$work/stage"
-mkdir "$stage"
 unzip -q "$validation" -d "$work/validation"
 
 (
@@ -34,11 +34,44 @@ unzip -q "$validation" -d "$work/validation"
   test -f payload/pragtical.com
   test -f payload/data/plugins/plugin_manager/ppm.arm-windows.exe
   test -f payload/data/cacert.pem
-  mv setup.exe payload "$stage/"
+  if [[ $edition == --portable ]]; then
+    mv payload "$stage"
+  else
+    mkdir "$stage"
+    mv setup.exe payload "$stage/"
+  fi
   cp evidence/BUILD-INFO.txt "$stage/BUILD-INFO.txt"
 )
 
-sed 's/$/\r/' > "$stage/README-RT.txt" <<'README'
+if [[ $edition == --portable ]]; then
+  repo=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
+  mkdir "$stage/user"
+  cp "$repo/resources/portable/README.md" "$stage/user/README.md"
+  sed 's/$/\r/' > "$stage/Pragtical-Portable.cmd" <<'CMD'
+@echo off
+setlocal
+set "PPM_CERTS=%~dp0data\cacert.pem"
+start "" "%~dp0pragtical.exe"
+CMD
+  sed 's/$/\r/' > "$stage/README-RT.txt" <<'README'
+Pragtical Portable for Windows RT 8.1 ARM32
+
+Use a Windows RT 8.1 device configured to run third-party ARM32 desktop apps.
+Extract the entire ZIP to a writable folder and run Pragtical-Portable.cmd.
+The launcher configures the bundled CA certificates for Plugin Manager.
+The editor stores its settings and plugins in the adjacent user folder.
+From a command prompt, run pragtical.com to use the editor's CLI.
+
+For updates, close Pragtical, extract the new ZIP to a new writable folder,
+then copy your user folder to the new location.
+
+LuaJIT starts in interpreter mode with FFI available. You can add the
+Assistant plugin through Plugin Manager. Its OpenAI provider uses an API key.
+
+See BUILD-INFO.txt for the source revision and SHA256SUMS.txt for file hashes.
+README
+else
+  sed 's/$/\r/' > "$stage/README-RT.txt" <<'README'
 Pragtical for Windows RT 8.1 ARM32
 
 Use a Windows RT 8.1 device configured to run third-party ARM32 desktop apps.
@@ -54,6 +87,7 @@ Assistant plugin through Plugin Manager. Its OpenAI provider uses an API key.
 
 See BUILD-INFO.txt for the source revision and SHA256SUMS.txt for file hashes.
 README
+fi
 
 (
   cd "$stage"

@@ -77,10 +77,11 @@ for the pinned inputs.
   file, FFI, and native linked-trace checks. On Wine ARM32 under QEMU Cortex-A9,
   ran the Windows validation batch and got exit 0 from the VM, FFI and JIT
   stages. The Windows Pragtical CLI reported the expected build version and
-  passed the editor's Win32 FFI export test.
-- Wine's installer run failed at its ShellLink COM registration. The combined
-  HTTPS and PPM tests did not complete in Wine. The HTTPS fixture received an
-  error with Lua 5.4 and with LuaJIT running as an interpreter. QEMU aborted on
+  passed the editor's Win32 FFI export test. In three final repeats with fresh
+  profiles, two passed and one hit QEMU's ARM Thumb PC alignment assertion.
+- Wine's installer run failed because its ShellLink COM class was missing.
+  The combined HTTPS and PPM tests did not complete in Wine. The HTTPS fixture
+  returned an error with Lua 5.4 and with LuaJIT running as an interpreter. QEMU aborted on
   its ARM Thumb PC alignment assertion during separate JIT-enabled HTTPS and
   PPM checks. The candidate still needs its full installation, GUI, HTTPS, PPM
   and uninstall run on Surface RT.

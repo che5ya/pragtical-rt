@@ -23,12 +23,20 @@ USERDIR = (system.get_file_info(EXEDIR .. PATHSEP .. 'user') and (EXEDIR .. PATH
        or ((os.getenv("XDG_CONFIG_HOME") and os.getenv("XDG_CONFIG_HOME") .. PATHSEP .. "pragtical"))
        or (HOME and (HOME .. PATHSEP .. '.config' .. PATHSEP .. 'pragtical'))
 
+local installed_bundle = DATADIR .. PATHSEP .. "cacert.pem"
+-- Let the portable Windows RT editor pass its packaged trust store to PPM.
+if PLATFORM == "Windows" and ARCH == "arm-windows"
+  and not os.getenv("PPM_CERTS") and not os.getenv("SSL_CERT_DIR")
+  and not os.getenv("SSL_CERT_FILE") and system.get_file_info(installed_bundle)
+then
+  system.setenv("PPM_CERTS", installed_bundle)
+end
+
 local native_net = rawget(_G, "net")
 if native_net then
   local bundle = os.getenv("PRAGTICAL_CA_BUNDLE")
   if not bundle or bundle == "" then
     local user_bundle = USERDIR .. PATHSEP .. "cacert.pem"
-    local installed_bundle = DATADIR .. PATHSEP .. "cacert.pem"
     if system.get_file_info(user_bundle) then
       bundle = user_bundle
     elseif system.get_file_info(installed_bundle) then

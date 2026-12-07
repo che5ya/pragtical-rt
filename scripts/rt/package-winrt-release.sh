@@ -35,6 +35,7 @@ unzip -q "$validation" -d "$work/validation"
   test -f payload/data/plugins/plugin_manager/ppm.arm-windows.exe
   test -f payload/data/cacert.pem
   if [[ $edition == --portable ]]; then
+    grep -Fq 'system.setenv("PPM_CERTS", installed_bundle)' payload/data/core/start.lua
     mv payload "$stage"
   else
     mkdir "$stage"
@@ -47,18 +48,11 @@ if [[ $edition == --portable ]]; then
   repo=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
   mkdir "$stage/user"
   cp "$repo/resources/portable/README.md" "$stage/user/README.md"
-  sed 's/$/\r/' > "$stage/Pragtical-Portable.cmd" <<'CMD'
-@echo off
-setlocal
-set "PPM_CERTS=%~dp0data\cacert.pem"
-start "" "%~dp0pragtical.exe"
-CMD
   sed 's/$/\r/' > "$stage/README-RT.txt" <<'README'
 Pragtical Portable for Windows RT 8.1 ARM32
 
 Use a Windows RT 8.1 device configured to run third-party ARM32 desktop apps.
-Extract the entire ZIP to a writable folder and run Pragtical-Portable.cmd.
-The launcher configures the bundled CA certificates for Plugin Manager.
+Extract the entire ZIP to a writable folder and run pragtical.exe.
 The editor stores its settings and plugins in the adjacent user folder.
 From a command prompt, run pragtical.com to use the editor's CLI.
 
@@ -75,7 +69,7 @@ else
 Pragtical for Windows RT 8.1 ARM32
 
 Use a Windows RT 8.1 device configured to run third-party ARM32 desktop apps.
-Extract the entire ZIP and run setup.exe. Open Pragtical WinRT LuaJIT from
+Extract the entire ZIP and run setup.exe. Open Pragtical from
 the Start screen. Setup installs the editor for your Windows account.
 
 For updates, close Pragtical and run setup.exe again. To remove the editor,

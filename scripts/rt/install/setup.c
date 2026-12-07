@@ -7,6 +7,9 @@
 #ifndef PRODUCT_NAME
 #define PRODUCT_NAME L"Pragtical WinRT"
 #endif
+#ifndef DISPLAY_NAME
+#define DISPLAY_NAME PRODUCT_NAME
+#endif
 
 typedef wchar_t Path[MAX_PATH];
 
@@ -107,6 +110,7 @@ static BOOL write_shortcut(const wchar_t *path, const wchar_t *target, const wch
   result = CoCreateInstance(&CLSID_ShellLink, NULL, CLSCTX_INPROC_SERVER, &IID_IShellLinkW, (void **)&link);
   if (SUCCEEDED(result)) result = IShellLinkW_SetPath(link, target);
   if (SUCCEEDED(result)) result = IShellLinkW_SetArguments(link, arguments);
+  if (SUCCEEDED(result)) result = IShellLinkW_SetIconLocation(link, target, 0);
   if (SUCCEEDED(result)) result = IShellLinkW_QueryInterface(link, &IID_IPersistFile, (void **)&persist);
   if (SUCCEEDED(result)) result = IPersistFile_Save(persist, path, TRUE);
   if (persist) IPersistFile_Release(persist);
@@ -116,6 +120,21 @@ static BOOL write_shortcut(const wchar_t *path, const wchar_t *target, const wch
   return SUCCEEDED(result);
 }
 
+static BOOL shortcut_points_to(const wchar_t *path, const wchar_t *target) {
+  if (!is_file(path) || FAILED(CoInitializeEx(NULL, COINIT_APARTMENTTHREADED))) return FALSE;
+  IShellLinkW *link = NULL;
+  IPersistFile *persist = NULL;
+  Path linked_target = {0};
+  HRESULT result = CoCreateInstance(&CLSID_ShellLink, NULL, CLSCTX_INPROC_SERVER, &IID_IShellLinkW, (void **)&link);
+  if (SUCCEEDED(result)) result = IShellLinkW_QueryInterface(link, &IID_IPersistFile, (void **)&persist);
+  if (SUCCEEDED(result)) result = IPersistFile_Load(persist, path, STGM_READ);
+  if (SUCCEEDED(result)) result = IShellLinkW_GetPath(link, linked_target, MAX_PATH, NULL, SLGP_RAWPATH);
+  if (persist) IPersistFile_Release(persist);
+  if (link) IShellLinkW_Release(link);
+  CoUninitialize();
+  return result == S_OK && !_wcsicmp(linked_target, target);
+}
+
 static LONG register_uninstall(const wchar_t *key_path, const wchar_t *helper,
                                const wchar_t *root, const wchar_t *name, BOOL test) {
   HKEY key;
@@ -123,9 +142,9 @@ static LONG register_uninstall(const wchar_t *key_path, const wchar_t *helper,
   if (result != ERROR_SUCCESS) return result;
   wchar_t args[MAX_PATH + 24];
   wsprintfW(args, L"\"%s\" %s", helper, test ? L"--remove-test" : L"--remove");
-  const wchar_t *fields[] = { L"DisplayName", L"InstallLocation", L"UninstallString" };
-  const wchar_t *values[] = { name, root, args };
-  for (int index = 0; index < 3 && result == ERROR_SUCCESS; index++) {
+  const wchar_t *fields[] = { L"DisplayName", L"DisplayIcon", L"InstallLocation", L"UninstallString" };
+  const wchar_t *values[] = { name, helper, root, args };
+  for (size_t index = 0; index < sizeof(fields) / sizeof(fields[0]) && result == ERROR_SUCCESS; index++) {
     DWORD size = (DWORD)((wcslen(values[index]) + 1) * sizeof(wchar_t));
     result = RegSetValueExW(key, fields[index], 0, REG_SZ, (const BYTE *)values[index], size);
   }
@@ -134,7 +153,8 @@ static LONG register_uninstall(const wchar_t *key_path, const wchar_t *helper,
 }
 
 static BOOL install(const wchar_t *module, const wchar_t *root, const wchar_t *app,
-                    const wchar_t *shortcut, const wchar_t *key_path, const wchar_t *name, BOOL test) {
+                    const wchar_t *shortcut, const wchar_t *legacy_shortcut,
+                    const wchar_t *key_path, const wchar_t *display_name, BOOL test) {
   Path source, pending, previous, helper, helper_new, editor, ppm;
   size_t len = wcslen(module);
   if (len >= MAX_PATH) return FALSE;
@@ -148,6 +168,11 @@ static BOOL install(const wchar_t *module, const wchar_t *root, const wchar_t *a
       !join(ppm, source, L"data\\plugins\\plugin_manager\\ppm.arm-windows.exe") || !is_file(ppm) ||
       !join(pending, root, L"app.new") || !join(previous, root, L"app.old") ||
       !join(helper, root, L"maintenance.exe") || !join(helper_new, root, L"maintenance.new.exe")) return FALSE;
+  if (!test && GetFileAttributesW(shortcut) != INVALID_FILE_ATTRIBUTES &&
+      !shortcut_points_to(shortcut, helper)) {
+    SetLastError(ERROR_ALREADY_EXISTS);
+    return FALSE;
+  }
 
   if (GetFileAttributesW(app) == INVALID_FILE_ATTRIBUTES && owned_app(previous) &&
       !MoveFileExW(previous, app, MOVEFILE_WRITE_THROUGH)) return FALSE;
@@ -174,7 +199,7 @@ static BOOL install(const wchar_t *module, const wchar_t *root, const wchar_t *a
     goto discard;
   }
   if (!write_shortcut(shortcut, helper, test ? L"--launch-test" : L"--launch")) goto discard;
-  LONG registry = register_uninstall(key_path, helper, root, name, test);
+  LONG registry = register_uninstall(key_path, helper, root, display_name, test);
   if (registry != ERROR_SUCCESS) {
     SetLastError((DWORD)registry);
     goto discard;
@@ -187,6 +212,9 @@ static BOOL install(const wchar_t *module, const wchar_t *root, const wchar_t *a
     goto discard;
   }
   if (updating) remove_app(previous);
+  if (!test && _wcsicmp(shortcut, legacy_shortcut) && shortcut_points_to(legacy_shortcut, helper)) {
+    DeleteFileW(legacy_shortcut);
+  }
   return TRUE;
 
 discard: {
@@ -215,7 +243,7 @@ static int launch(const wchar_t *app, const wchar_t *profile) {
 
 int WINAPI wWinMain(HINSTANCE instance, HINSTANCE previous, PWSTR command, int show) {
   (void)instance; (void)previous; (void)command; (void)show;
-  Path local, programs, root, app, profile, lock_path, shortcut, module, key_path;
+  Path local, programs, root, app, profile, lock_path, shortcut, legacy_shortcut, module, key_path;
   int argc;
   wchar_t **argv = CommandLineToArgvW(GetCommandLineW(), &argc);
   if (!argv) return 1;
@@ -231,16 +259,18 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE previous, PWSTR command, int s
   if (!testing && !launching && MessageBoxW(NULL,
       removing ? L"Remove the installed editor? Your user profile will be kept." :
         L"Install or update the editor for this Windows account?",
-      PRODUCT_NAME, MB_OKCANCEL | MB_ICONQUESTION) != IDOK) return 2;
+      DISPLAY_NAME, MB_OKCANCEL | MB_ICONQUESTION) != IDOK) return 2;
 
   const wchar_t *name = testing ? PRODUCT_NAME L" Validation" : PRODUCT_NAME;
-  const wchar_t *link = testing ? PRODUCT_NAME L" Validation.lnk" : PRODUCT_NAME L".lnk";
+  const wchar_t *display_name = testing ? name : DISPLAY_NAME;
+  const wchar_t *link = testing ? PRODUCT_NAME L" Validation.lnk" : DISPLAY_NAME L".lnk";
   DWORD module_len = GetModuleFileNameW(NULL, module, MAX_PATH);
   if (!module_len || module_len >= MAX_PATH ||
       FAILED(SHGetFolderPathW(NULL, CSIDL_LOCAL_APPDATA, NULL, SHGFP_TYPE_CURRENT, local)) ||
       FAILED(SHGetFolderPathW(NULL, CSIDL_PROGRAMS, NULL, SHGFP_TYPE_CURRENT, programs)) ||
       !join(root, local, name) || !join(app, root, L"app") || !join(profile, root, L"user") ||
       !join(lock_path, root, L"installation.lock") || !join(shortcut, programs, link) ||
+      !join(legacy_shortcut, programs, PRODUCT_NAME L".lnk") ||
       !join(key_path, L"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall", name)) return 1;
   if (launching || removing) {
     if (!is_directory(root) || !is_directory(profile) || !is_file(lock_path)) return 1;
@@ -251,7 +281,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE previous, PWSTR command, int s
     launching ? FILE_SHARE_READ : 0, NULL, launching || removing ? OPEN_EXISTING : OPEN_ALWAYS,
     FILE_ATTRIBUTE_NORMAL | FILE_FLAG_OPEN_REPARSE_POINT, NULL);
   if (lock == INVALID_HANDLE_VALUE) {
-    if (!testing) MessageBoxW(NULL, L"Close the running editor or installer and repeat the operation.", PRODUCT_NAME, MB_ICONERROR);
+    if (!testing) MessageBoxW(NULL, L"Close the running editor or installer and repeat the operation.", DISPLAY_NAME, MB_ICONERROR);
     return 1;
   }
   BY_HANDLE_FILE_INFORMATION lock_info;
@@ -272,7 +302,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE previous, PWSTR command, int s
       if (registry != ERROR_SUCCESS && registry != ERROR_FILE_NOT_FOUND) status = 1;
     }
   } else {
-    status = install(module, root, app, shortcut, key_path, name, testing) ? 0 : 1;
+    status = install(module, root, app, shortcut, legacy_shortcut, key_path, display_name, testing) ? 0 : 1;
   }
   DWORD error = GetLastError();
   CloseHandle(lock);
@@ -280,10 +310,10 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE previous, PWSTR command, int s
     if (status) {
       wchar_t message[180];
       wsprintfW(message, L"The operation did not finish (Windows error %lu). Your user profile was kept.", error);
-      MessageBoxW(NULL, message, PRODUCT_NAME, MB_ICONERROR);
+      MessageBoxW(NULL, message, DISPLAY_NAME, MB_ICONERROR);
     } else {
       MessageBoxW(NULL, removing ? L"The editor was removed. Your user profile was kept." :
-        L"The editor is ready. Open it from the Start menu.", PRODUCT_NAME, MB_ICONINFORMATION);
+        L"The editor is ready. Open it from the Start menu.", DISPLAY_NAME, MB_ICONINFORMATION);
     }
   }
   return status;

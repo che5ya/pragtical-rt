@@ -14,15 +14,18 @@ ca_deb=$(realpath "$3")
 output=$(realpath -m "$4")
 fixture="$repo/tests/rt/install-smoke"
 product='Pragtical WinRT'
+display_name=$product
 ai=0
 jit=0
 if [[ $# == 5 ]]; then
   release=$(realpath "$5")
   product='Pragtical RT'
+  display_name=$product
   ai=1
 elif [[ $# == 6 ]]; then
   luajit=$(realpath "$6")
   product='Pragtical WinRT LuaJIT'
+  display_name='Pragtical'
   jit=1
 fi
 source_dir=$(python3 - "$build" "$jit" <<'PY'
@@ -147,10 +150,14 @@ LICENSES
 sed -n '1,/^#define LUA_BITOP_VERSION/{/^#define LUA_BITOP_VERSION/d;p;}' \
   "$repo/src/compat/ljbitlib.c" > "$payload/LICENSES/BitOp.txt"
 
+"$bin/armv7-w64-mingw32-windres" -I "$repo/resources/icons" \
+  "$repo/resources/icons/icon.rc" "$work/setup-icon.o"
 "$bin/armv7-w64-mingw32-clang" -std=c11 -O2 -Wall -Wextra -Werror \
-  "-DPRODUCT_NAME=L\"$product\"" -march=armv7-a -mthumb -D_WIN32_WINNT=0x0603 -DWINVER=0x0603 \
+  "-DPRODUCT_NAME=L\"$product\"" "-DDISPLAY_NAME=L\"$display_name\"" \
+  -march=armv7-a -mthumb -D_WIN32_WINNT=0x0603 -DWINVER=0x0603 \
   -static -mwindows -municode -Wl,--major-os-version,6,--minor-os-version,3,--major-subsystem-version,6,--minor-subsystem-version,3 \
-  "$repo/scripts/rt/install/setup.c" -lole32 -luuid -lshell32 -luser32 -ladvapi32 -o "$stage/setup.exe"
+  "$repo/scripts/rt/install/setup.c" "$work/setup-icon.o" \
+  -lole32 -luuid -lshell32 -luser32 -ladvapi32 -o "$stage/setup.exe"
 
 ppm='data/plugins/plugin_manager/ppm.arm-windows.exe'
 declare -A binaries=( [setup.exe]=GUI [payload/pragtical.exe]=GUI [payload/pragtical.com]=CUI [payload/$ppm]=CUI )

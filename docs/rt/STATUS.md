@@ -1,6 +1,7 @@
 # Windows RT ARM32 port status
 
-Scope is M0–M2 of the Surface RT project. The branch is based on upstream
+The branch covers M0–M2 of the Surface RT project and the subsequent LuaJIT
+and PPM installer work. It is based on upstream
 [`169918da`](https://github.com/pragtical/pragtical/commit/169918da1eaf4977d6456066c72997107b727c89).
 See [BUILD.md](BUILD.md) for the commands and [sources.lock.json](sources.lock.json)
 for the pinned inputs.
@@ -203,3 +204,25 @@ for the pinned inputs.
   provider compatibility changes are specific to the Assistant edition.
   [Plugin catalog](https://github.com/pragtical/plugins/blob/master/manifest.json)
   · [Assistant](https://github.com/pragtical/assistant)
+
+## Release baseline and 3.16.0.2 candidate
+
+- On 2026-12-07, upstream `pragtical/pragtical:master` was verified at
+  `169918da`. Fast-forwarded the fork's `master` from `91f814cc` to that
+  revision. The release branch and the r4 build commit already include
+  `169918da`.
+- Starting with the next release, `upstream/winrt-arm32` supplies the
+  Windows RT installer and editor. Assistant is available separately through
+  Plugin Manager.
+- Candidate `pragtical-rt-3.16.0.2-winrt81-arm32.zip` contains the exact r4
+  `setup.exe` and `payload/` bytes exercised on Surface RT. The packaging
+  command verifies the approved archive and its internal file hashes. The
+  release ZIP adds installation instructions and retains r4 build provenance.
+- Verified the release ZIP, all contained hashes, and a byte-for-byte match of
+  its installer and full payload against r4. The installer, both launchers,
+  and PPM were confirmed as ARMv7 PE32 executables targeting Windows 6.3.
+  Release ZIP SHA-256 is
+  `07c729c2b174b34a8bb197727c4e0c79354dec6cae8b61748e98fa428a4fc447`.
+- The normal `setup.exe` confirmation and Start screen launch under the regular
+  profile are the remaining device check for this candidate. The [release
+  notes](RELEASE.md) describe the package and how to build it.

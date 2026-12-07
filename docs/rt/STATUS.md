@@ -214,6 +214,9 @@ for the pinned inputs.
 - Starting with the next release, `upstream/winrt-arm32` supplies the
   Windows RT installer and editor. Assistant is available separately through
   Plugin Manager.
+- The fork's inherited `Build Rolling` workflow is disabled. The `master`
+  sync triggered a rolling prerelease, so its run was cancelled and the
+  prerelease was moved to draft. [Workflow run](https://github.com/che5ya/pragtical-rt/actions/runs/47840094885)
 - Candidate `pragtical-rt-3.16.0.2-winrt81-arm32.zip` contains the exact r4
   `setup.exe` and `payload/` bytes exercised on Surface RT. The packaging
   command verifies the approved archive and its internal file hashes. The

@@ -228,8 +228,9 @@ for the pinned inputs.
   `07c729c2b174b34a8bb197727c4e0c79354dec6cae8b61748e98fa428a4fc447`.
 - The device operator confirmed normal installation with `setup.exe` and a
   successful editor launch from the Start screen on Surface RT. This completes
-  the device check for the regular installation profile. See the [release
-  notes](RELEASE.md) for the package and installation instructions.
+  the device check for the regular installation profile. See the release notes
+  for the package and installation instructions.
+  [Pragtical RT 3.16.0.2](https://github.com/che5ya/pragtical-rt/releases/tag/rt-3.16.0.2)
 - On 2026-12-08 (KST), the operator's PowerShell SHA-256 for the downloaded ZIP
   matched the release candidate.
 - `pragtical-rt-3.16.0.2-winrt81-arm32-portable.zip` contains the same editor,

@@ -1,3 +1,7 @@
+Windows RT ARM32 adaptation of the LuaJIT Thumb-2 patch from Apache NuttX Apps PR 1658.
+This patch updates the backend for the pinned LuaJIT revision and changes the
+VM assembly and FFI callbacks for Windows RT. See licenses/luajit-thumb2/PORT-NOTICE.txt.
+
 diff --git a/dynasm/dasm_armv7m.h b/dynasm/dasm_armv7m.h
 new file mode 100644
 index 0000000..1526e1f

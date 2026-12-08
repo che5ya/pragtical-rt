@@ -40,6 +40,7 @@ cp "$work/src/libluajit.a" "$output/lib/"
 cp "$work/src/"{lua.h,lualib.h,lauxlib.h,luaconf.h,lua.hpp,luajit.h} "$output/include/"
 cp "$work/src/jit/"*.lua "$output/share/luajit/jit/"
 cp "$work/COPYRIGHT" "$output/share/luajit/LICENSE.txt"
+cp -R "$repo/licenses/luajit-thumb2" "$output/share/luajit/"
 sed -n '1,/^#ifdef _WIN32/{/^#ifdef _WIN32/d;p;}' "$work/src/utf8_wrappers.c" \
   > "$output/share/luajit/Unicode-Wrappers.txt"
 printf '%s\n' "$revision" > "$output/share/luajit/SOURCE.txt"

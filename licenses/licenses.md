@@ -1,5 +1,12 @@
 # Licenses
 
+## LuaJIT Thumb-2 (Windows RT ARM32)
+
+The Windows RT port adapts Jernej Turnsek's Thumb-2 work from a LuaJIT patch
+submitted to Apache NuttX Apps. Windows RT packages include the attribution,
+MIT notice, and applicable NuttX license and notice files in
+`LICENSES/luajit-thumb2`. [Port notices](luajit-thumb2/PORT-NOTICE.txt) · [Source patch](https://github.com/apache/nuttx-apps/pull/1658)
+
 ## GNU libiconv (Windows MSVC packages)
 
 Copyright (C) 1999-2026 Free Software Foundation, Inc.

@@ -8,6 +8,7 @@ if [[ $# != 3 && ( $# != 4 || ${4-} != --portable ) ]]; then
   exit 2
 fi
 
+repo=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 validation=$(realpath "$1")
 expected_hash="$2"
 output=$(realpath -m "$3")
@@ -34,6 +35,8 @@ unzip -q "$validation" -d "$work/validation"
   test -f payload/pragtical.com
   test -f payload/data/plugins/plugin_manager/ppm.arm-windows.exe
   test -f payload/data/cacert.pem
+  mkdir -p payload/LICENSES
+  cp -R "$repo/licenses/luajit-thumb2" payload/LICENSES/
   if [[ $edition == --portable ]]; then
     grep -Fq 'system.setenv("PPM_CERTS", installed_bundle)' payload/data/core/start.lua
     mv payload "$stage"
@@ -45,7 +48,6 @@ unzip -q "$validation" -d "$work/validation"
 )
 
 if [[ $edition == --portable ]]; then
-  repo=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
   mkdir "$stage/user"
   cp "$repo/resources/portable/README.md" "$stage/user/README.md"
   sed 's/$/\r/' > "$stage/README-RT.txt" <<'README'

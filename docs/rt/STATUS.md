@@ -280,3 +280,12 @@ for the pinned inputs.
 ## Next maintenance task
 
 Apply the next version update on `upstream/winrt-arm32`.
+
+## LuaJIT Thumb-2 attribution
+
+The published 3.16.0.2 and 3.16.0.3 installers bundled LuaJIT's upstream
+license and the Unicode wrapper notice. The packaging scripts now also
+include the Thumb-2 author's attribution, the applicable MIT notice, and the
+Apache license and NuttX NOTICE for the imported contribution. Verified the
+notice files in newly generated validation, installer, and portable ZIPs.
+[Third-party notices](../../licenses/luajit-thumb2/PORT-NOTICE.txt)

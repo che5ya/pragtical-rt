@@ -100,6 +100,7 @@ if (( jit )); then
   cp -R "$luajit/share/luajit/jit" "$evidence/luajit/"
   cp "$luajit/bin/luajit.exe" "$evidence/luajit/"
   cp "$luajit/share/luajit/LICENSE.txt" "$payload/LICENSES/LuaJIT.txt"
+  cp -R "$repo/licenses/luajit-thumb2" "$payload/LICENSES/"
   cp "$luajit/share/luajit/Unicode-Wrappers.txt" "$payload/LICENSES/LuaJIT-Unicode-Wrappers.txt"
   cp "$jit_fixture/"{vm,ffi,trace}.lua "$evidence/luajit/"
   cp "$jit_fixture/editor.lua" "$evidence/tests/luajit.lua"

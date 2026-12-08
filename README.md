@@ -64,4 +64,6 @@ This project is free software. You can redistribute it and/or modify it under th
 
 ## Credits
 
+pragtical-rt started as a fork of Pragtical, which comes from Lite XL and lite.
+
 it was possible with help of ChatGPT 6.2 Sol AI.
